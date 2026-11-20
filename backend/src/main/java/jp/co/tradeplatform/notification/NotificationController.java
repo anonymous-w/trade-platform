@@ -14,13 +14,15 @@ public class NotificationController {
   public NotificationController(JdbcTemplate db){this.db=db;}
   @GetMapping
   public Map<String,Object> list(Principal user,@RequestParam(required=false) Long before,
-      @RequestParam(defaultValue="20") int size){
+      @RequestParam(defaultValue="20") int size,org.springframework.security.core.Authentication auth){
     if(size<1 || size>100 || (before!=null && before<1))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"ページ条件を確認してください");
+    boolean admin=auth!=null&&auth.getAuthorities().stream().anyMatch(a->a.getAuthority().equals("ROLE_ADMIN"));
     var args=new ArrayList<Object>();args.add(user.getName());if(before!=null)args.add(before);args.add(size+1);
-    var rows=db.query("SELECT notification_id,event_type,message,created_at,read_at FROM t_notification WHERE recipient_id=?"+
+    var rows=db.query("SELECT notification_id,event_type,message,created_at,read_at,event_key FROM t_notification WHERE recipient_id=?"+
       (before==null?"":" AND notification_id<?")+" ORDER BY notification_id DESC LIMIT ?",(rs,n)->{
         Map<String,Object> row=new LinkedHashMap<>();row.put("id",rs.getLong(1));row.put("type",rs.getString(2));row.put("message",rs.getString(3));
-        row.put("createdAt",rs.getTimestamp(4).toInstant().toString());row.put("readAt",rs.getTimestamp(5)==null?null:rs.getTimestamp(5).toInstant().toString());return row;
+        row.put("createdAt",rs.getTimestamp(4).toInstant().toString());row.put("readAt",rs.getTimestamp(5)==null?null:rs.getTimestamp(5).toInstant().toString());
+        row.put("link",NotificationLinks.link(rs.getString(6),rs.getString(2),admin));return row;
       },args.toArray());
     boolean more=rows.size()>size;if(more)rows=rows.subList(0,size);
     var counts=unread(user);return Map.of("rows",rows,"hasMore",more,"unreadCount",counts.get("unreadCount"),"readCount",counts.get("readCount"));

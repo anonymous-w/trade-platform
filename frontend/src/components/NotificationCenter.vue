@@ -1,7 +1,23 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, onBeforeUnmount } from 'vue';
+import { useRouter } from 'vue-router';
 import { api, errorMessage, user } from '../api/http';
-type Notice = { id: number; type: string; message: string; createdAt: string; readAt: string | null };
+type Notice = {
+  id: number;
+  type: string;
+  message: string;
+  createdAt: string;
+  readAt: string | null;
+  link?: string | null;
+};
+const router = useRouter();
+/** Mark the notice read and, when it has a target, open that record or list. */
+async function openNotice(item: Notice) {
+  await read(item);
+  if (!item.link) return;
+  opened.value = false;
+  await router.push(item.link);
+}
 const opened = ref(false),
   unread = ref(0),
   readCount = ref(0),
@@ -172,13 +188,16 @@ onBeforeUnmount(() => {
           {{ loading ? '読み込み中…' : '通知はありません' }}
         </p>
         <article v-for="item in rows" :key="item.id" class="notification-item" :class="{ unread: !item.readAt }">
-          <button type="button" class="notification-content" :disabled="saving || loading" @click="read(item)">
+          <button type="button" class="notification-content" :disabled="saving || loading" @click="openNotice(item)">
             <span class="notification-meta"
               ><strong>{{ labels[item.type] || item.type }}</strong
               ><span>{{ item.readAt ? '既読' : '未読' }}</span></span
             >
             <span class="notification-message">{{ item.message }}</span>
-            <time :datetime="item.createdAt">{{ date(item.createdAt) }}</time>
+            <span class="notification-foot"
+              ><time :datetime="item.createdAt">{{ date(item.createdAt) }}</time
+              ><span v-if="item.link" class="notification-open">開く ›</span></span
+            >
           </button>
           <el-button
             class="notification-delete"
@@ -251,6 +270,16 @@ onBeforeUnmount(() => {
 .notification-meta > span {
   color: #64748b;
   white-space: nowrap;
+}
+.notification-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.notification-open {
+  font-size: var(--text-xs);
+  color: var(--app-primary);
 }
 .notification-message {
   display: block;

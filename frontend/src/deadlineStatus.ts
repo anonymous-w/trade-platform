@@ -47,6 +47,22 @@ export function yearStatus(due: string | null, completed: string | null, today: 
   return days < 0 ? 'OVERDUE' : days <= SOON_DAYS ? 'SOON' : 'SCHEDULED';
 }
 
+/** Imported year texts prefix each line with its spreadsheet row ("Excel 5行："); show only the content. */
+export function cleanYearText(text: unknown): string {
+  return typeof text === 'string'
+    ? text.replace(/^\s*Excel\s*\d+(?:\s*[〜~-]\s*\d+)?\s*行\s*[：:]\s*/gm, '').trim()
+    : '';
+}
+
+/** One-line summary of a year for lists: recorded dates first, otherwise the record text. */
+export function yearSummary(item: any): string {
+  if (!item) return '—';
+  const completed = item.manualCompleted || item.completed;
+  const planned = item.manualPlanned || item.planned;
+  const parts = [item.due && `期限 ${item.due}`, completed ? `完了 ${completed}` : planned && `予定 ${planned}`];
+  return parts.filter(Boolean).join(' ・ ') || cleanYearText(item.text).replace(/\s+/g, ' ') || '—';
+}
+
 export function yearDaysLeft(due: string | null, today: string): number | null {
   return due ? daysBetween(today, due) : null;
 }
@@ -55,6 +71,3 @@ export function yearDaysLeft(due: string | null, today: string): number | null {
 export function businessToday(): string {
   return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' });
 }
-
-export const YEAR_DATE_HINT =
-  '完了日を入力すると、その年度の期限通知は止まります（未来の日付は入力できません。予定は予定日へ）。';

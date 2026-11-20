@@ -95,11 +95,7 @@ onMounted(load);
         </div>
       </section>
       <section class="panel">
-        <header class="panel-heading">
-          五年監視記録<small v-if="data.canEdit" class="year-edit-hint"
-            >完了日・期限日は右上の「編集」から登録できます</small
-          >
-        </header>
+        <header class="panel-heading">五年監視記録</header>
         <div class="panel-body">
           <el-table :data="data.years || []" border empty-text="監視記録がありません">
             <el-table-column label="年度" width="85"
@@ -123,7 +119,7 @@ onMounted(load);
                 }}<span v-if="s.row.completed_edited" class="edited-mark">画面で修正</span></template
               ></el-table-column
             >
-            <el-table-column label="状態（記録上の期限）" min-width="150"
+            <el-table-column label="状態" min-width="130"
               ><template #default="s"
                 ><el-tag v-if="statusOf(s.row) !== 'NONE'" :type="deadlineTagTypes[statusOf(s.row)]" size="small">{{
                   deadlineLabel(statusOf(s.row))
@@ -203,12 +199,6 @@ onMounted(load);
   </div>
 </template>
 <style scoped>
-.year-edit-hint {
-  margin-left: 12px;
-  font-size: var(--text-xs);
-  font-weight: 400;
-  color: var(--app-muted);
-}
 .edited-mark {
   display: block;
   font-size: var(--text-xs);

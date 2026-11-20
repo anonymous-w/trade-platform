@@ -1,6 +1,6 @@
 import { packingFields, invoiceFields } from './exportResultFields';
 import type { OutputField } from './searchOutput';
-import { daysText, deadlineLabel, nextDueText } from './deadlineStatus';
+import { cleanYearText, daysText, deadlineLabel, nextDueText } from './deadlineStatus';
 export const fields = (items: [string, string][]): OutputField[] => items.map(([key, label]) => ({ key, label }));
 export const packingOutput = packingFields.filter(field => field.key !== 'sequence_no');
 export const invoiceOutput = [
@@ -12,7 +12,7 @@ export function annualText(row: any, year: number) {
   const item = value.find((entry: any) => Number(entry.year) === year);
   if (!item) return '';
   return [
-    item.text,
+    cleanYearText(item.text),
     item.due && '期限：' + item.due,
     item.planned && '予定：' + item.planned,
     item.completed && '完了：' + item.completed,
@@ -24,7 +24,7 @@ export function annualText(row: any, year: number) {
     .join('\n');
 }
 export const monitoringOutput: OutputField[] = [
-  { key: 'deadline_status', label: '状態（記録上の期限）', value: (row: any) => deadlineLabel(row.deadline_status) },
+  { key: 'deadline_status', label: '状態', value: (row: any) => deadlineLabel(row.deadline_status) },
   {
     key: 'next_due_date',
     label: '次の期限',
@@ -46,7 +46,7 @@ export const monitoringOutput: OutputField[] = [
   ]),
   ...[1, 2, 3, 4, 5].map(year => ({
     key: 'year' + year,
-    label: year + '年目（原記録）',
+    label: year + '年目',
     value: (row: any) => annualText(row, year)
   })),
   ...fields([

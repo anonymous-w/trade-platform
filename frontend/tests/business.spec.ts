@@ -60,14 +60,13 @@ for(const type of ['packing','invoice'] as const)test(`${type}: result list show
   expect(state.errors).toEqual([])
 })
 
-test('latest Excel import page removes legacy controls and keeps traceable history collapsed',async({page})=>{
+test('latest Excel import page removes legacy controls and shows traceable history by default',async({page})=>{
   const state=await setup(page)
   await page.route('**/api/imports/packing/batches',route=>route.fulfill({json:[{batch_id:8,file_name:'latest.xlsx',row_count:1,contract_count:1}]}))
   await page.goto('/import?type=packing')
   for(const old of ['CSVを取込む','コンテナ記載を検索','パッキングリスト集計を検索','原票を見る'])await expect(page.getByRole('button',{name:old,exact:true})).toHaveCount(0)
   await expect(page.getByText('登録済み書類（最新80件）',{exact:true})).toHaveCount(0)
-  await expect(page.getByRole('button',{name:'元ファイル',exact:true})).toHaveCount(0)
-  await page.getByText('取込み履歴（最新50件）',{exact:true}).click()
+  // Import history is open on arrival (user request 2026-11-20).
   await expect(page.getByRole('button',{name:'元ファイル',exact:true})).toBeVisible()
   await page.getByRole('button',{name:'検索結果',exact:true}).click()
   await expect(page).toHaveURL(/type=packing&source=packing&batch=8/)
@@ -475,7 +474,6 @@ test('monitor shows original annual records, supports details and import; expiry
   await page.goto('/monitor')
   await expect(page.getByRole('tab')).toHaveCount(0)
   expect(legacyRequests).toHaveLength(0)
-  await expect(page.getByText('原文の年間記載',{exact:false})).toBeVisible()
   await expect(page.locator('.el-table')).toContainText('2027-02-03')
   await expect(page.getByText('次回確認日',{exact:true})).toHaveCount(0)
   await expect(page.getByRole('button',{name:'監視データを取り込む',exact:true})).toHaveCount(0)

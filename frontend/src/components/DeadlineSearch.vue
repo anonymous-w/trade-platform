@@ -9,14 +9,20 @@ import { ElMessage } from 'element-plus';
 import { api, query, errorMessage } from '../api/http';
 import DeletedRecordsLink from './DeletedRecordsLink.vue';
 import { displayValue } from '../api/display';
-import SourceProvenance from './SourceProvenance.vue';
 import SearchCardHeading from './SearchCardHeading.vue';
 import MonitorCards from './MonitorCards.vue';
 import ListViewSwitch from './ListViewSwitch.vue';
 import { useListView } from '../composables/listView';
 import { useMobileSearchToggle } from '../composables/mobileSearchToggle';
 import { queryOrder, queryPage, queryText, sameQuery, tableOrder, type SortOrder } from '../composables/listQuery';
-import { daysText, deadlineLabel, deadlineTagTypes, SOON_DAYS, type DeadlineStatus } from '../deadlineStatus';
+import {
+  daysText,
+  deadlineLabel,
+  deadlineTagTypes,
+  SOON_DAYS,
+  yearSummary,
+  type DeadlineStatus
+} from '../deadlineStatus';
 type Conditions = { contract: string; permit: string; product: string; model: string };
 const router = useRouter(),
   route = useRoute();
@@ -147,29 +153,16 @@ watch(
     void load();
   }
 );
+// Lists show one line per year (dates first); the full record text is on the detail page.
 function annual(row: any, year: number) {
-  const item = JSON.parse(row.years_json || '[]').find((entry: any) => entry.year === year);
-  if (!item) return '—';
-  return (
-    [
-      item.text,
-      item.due && '期限：' + item.due,
-      item.planned && '予定：' + item.planned,
-      item.completed && '完了：' + item.completed,
-      item.manualPlanned && '手動予定：' + item.manualPlanned,
-      item.manualCompleted && '手動完了：' + item.manualCompleted,
-      item.manualStatus && '手動状態：' + item.manualStatus
-    ]
-      .filter(Boolean)
-      .join('\n') || '—'
-  );
+  return yearSummary(JSON.parse(row.years_json || '[]').find((entry: any) => entry.year === year));
 }
 useCachedQuery(load);
 </script>
 <template>
   <DeletedRecordsLink scope="monitor" />
   <div v-if="scopeBatch" style="margin-bottom: 16px">
-    <el-tag closable @close="clearScope">取込管理番号：{{ scopeBatch }}</el-tag>
+    <el-tag closable @close="clearScope">取込分（No.{{ scopeBatch }}）</el-tag>
   </div>
   <section class="panel monitor-search">
     <SearchCardHeading
@@ -243,9 +236,6 @@ useCachedQuery(load);
       </el-radio-group>
     </header>
     <div class="panel-body">
-      <p class="deadline-note">
-        状態は、記録されている各年度の期限日と完了日だけをもとに表示しています。監視義務の判定ではありません。
-      </p>
       <div v-if="listPhone" class="list-view-bar">
         <ListViewSwitch :model-value="listView" @update:model-value="setView" />
       </div>
@@ -328,10 +318,8 @@ useCachedQuery(load);
             <el-table-column label="有効期限" prop="validUntil" sortable="custom" min-width="140"
               ><template #default="s">{{ displayValue(s.row.valid_until) }}</template></el-table-column
             >
-            <el-table-column v-for="year in 5" :key="year" :label="year + '年目（原記録）'" min-width="220"
-              ><template #default="s"
-                ><div class="annual-source">{{ annual(s.row, year) }}</div></template
-              ></el-table-column
+            <el-table-column v-for="year in 5" :key="year" :label="year + '年目'" min-width="200" show-overflow-tooltip
+              ><template #default="s">{{ annual(s.row, year) }}</template></el-table-column
             >
             <el-table-column
               v-for="column in [
@@ -345,9 +333,6 @@ useCachedQuery(load);
               show-overflow-tooltip
               ><template #default="s">{{ displayValue(s.row[column.key]) }}</template></el-table-column
             >
-            <el-table-column label="取込元" min-width="220"
-              ><template #default="s"><SourceProvenance :record="s.row" /></template
-            ></el-table-column>
             <el-table-column label="操作" width="90" fixed="right"
               ><template #default="s"
                 ><el-button v-if="s.row.permit_id" size="small" @click="router.push('/monitor/' + s.row.permit_id)"
@@ -370,10 +355,6 @@ useCachedQuery(load);
   </section>
 </template>
 <style scoped>
-.annual-source {
-  white-space: pre-wrap;
-  line-height: 1.6;
-}
 .monitor-search > .panel-heading {
   padding: 14px 20px;
   font-size: var(--text-base);
@@ -427,12 +408,6 @@ useCachedQuery(load);
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 10px 16px;
-}
-.deadline-note {
-  margin: 0 0 12px;
-  font-size: var(--text-xs);
-  line-height: 1.7;
-  color: var(--app-muted);
 }
 .deadline-days {
   font-size: var(--text-xs);

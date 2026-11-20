@@ -7,38 +7,7 @@ import UpcomingDeadlines from '../components/UpcomingDeadlines.vue';
 </script>
 <template>
   <div class="business-home">
-    <header class="home-heading">
-      <div class="hero-copy">
-        <h1>業務メニュー</h1>
-      </div>
-      <svg class="hero-art" viewBox="0 0 360 210" fill="none" aria-hidden="true">
-        <circle cx="212" cy="102" r="88" fill="#edf1f7" />
-        <circle cx="212" cy="102" r="67" stroke="#d9e2ef" stroke-dasharray="3 7" />
-        <path d="M56 158h236M80 174h226" stroke="#dce4ef" stroke-linecap="round" />
-        <path d="m100 133 20 26h133l29-35-80 8-25-9z" fill="#2c4468" />
-        <path d="m106 141 15 19h132l17-19" fill="#3b5c87" />
-        <rect x="126" y="98" width="58" height="34" rx="3" fill="#b3c7e1" />
-        <path d="M137 103v24m12-24v24m12-24v24m12-24v24" stroke="#8da9ce" />
-        <rect x="185" y="98" width="58" height="34" rx="3" fill="#7c9ecb" />
-        <path d="M196 103v24m12-24v24m12-24v24m12-24v24" stroke="#5c7fae" />
-        <rect x="157" y="65" width="57" height="31" rx="3" fill="#d5e0ef" />
-        <path d="M168 70v21m12-21v21m12-21v21m12-21v21" stroke="#b0c5df" />
-        <path d="M109 132V98h15v34M113 92h7v6" stroke="#2c4468" stroke-width="3" stroke-linejoin="round" />
-        <path d="M117 92V81" stroke="#2c4468" stroke-width="2" />
-        <path
-          d="M104 163c9-6 17-6 26 0s17 6 26 0 17-6 26 0 17 6 26 0 17-6 26 0 17 6 26 0"
-          stroke="#8aa5c8"
-          stroke-width="2"
-          stroke-linecap="round"
-        />
-        <path d="M67 113c-3-31 22-63 59-71M237 53c29 8 48 27 58 49" stroke="#93accf" stroke-dasharray="4 5" />
-        <circle cx="67" cy="114" r="5" fill="#fff" stroke="#809ec8" stroke-width="2" />
-        <circle cx="296" cy="105" r="5" fill="#fff" stroke="#809ec8" stroke-width="2" />
-        <path d="m126 41-7-3 3 8z" fill="#809ec8" />
-        <rect x="263" y="33" width="35" height="35" rx="11" fill="#fff" />
-        <path d="m272 49 6 5 10-11" stroke="#6b87b1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
-    </header>
+    <header class="home-heading"><h1>業務メニュー</h1></header>
     <UpcomingDeadlines />
     <nav class="business-cards" aria-label="業務メニュー">
       <router-link
@@ -181,28 +150,6 @@ import UpcomingDeadlines from '../components/UpcomingDeadlines.vue';
   flex-direction: column;
   color: var(--app-text);
 }
-.home-heading {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1.5rem;
-  overflow: hidden;
-  border: 1px solid var(--app-border);
-}
-.hero-copy {
-  position: relative;
-  z-index: 1;
-  min-width: 0;
-}
-.home-heading h1 {
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
-.hero-art {
-  height: auto;
-  flex-shrink: 0;
-}
 
 .business-cards {
   display: grid;
@@ -313,56 +260,19 @@ import UpcomingDeadlines from '../components/UpcomingDeadlines.vue';
   line-height: 1.8;
   color: var(--app-muted);
 }
-@media (max-width: 1000px) {
-  .home-heading {
-    gap: 0.75rem;
-  }
-}
 @media (max-width: 760px) {
   .business-cards {
     grid-template-columns: 1fr;
-  }
-  .hero-art {
-    position: absolute;
-    bottom: 0.375rem;
-  }
-  .hero-copy {
-    max-width: 100%;
   }
   .business-footer {
     gap: 0.25rem;
     flex-direction: column;
   }
 }
-@media (max-width: 380px) {
-  .hero-art {
-    right: -5.625rem;
-    opacity: 0.14;
-  }
-}
 
 .business-home {
   max-width: 76rem;
   min-height: calc(100dvh - 9rem);
-}
-.home-heading {
-  min-height: 10.75rem;
-  padding: 1.75rem 2rem;
-  margin-bottom: 1.5rem;
-  border-radius: 16px;
-  background: linear-gradient(110deg, #fff, #f6f8fb);
-  box-shadow: 0 2px 8px #16344c03;
-}
-.home-heading h1 {
-  margin: 0;
-  letter-spacing: 0.02em;
-  font-weight: 650;
-  font-size: clamp(1.6rem, 1.25rem + 0.9vw, 2rem);
-}
-.hero-art {
-  width: 17rem;
-  max-width: 32%;
-  margin: -1.125rem 0;
 }
 .business-cards {
   gap: 1.25rem;
@@ -429,26 +339,12 @@ import UpcomingDeadlines from '../components/UpcomingDeadlines.vue';
   font-size: 0.75rem;
 }
 @media (min-width: 1700px) {
-  .home-heading {
-    min-height: 12rem;
-  }
   .business-card {
     padding: 1.75rem 1.875rem 1.25rem;
     min-height: 14rem;
   }
 }
 @media (max-width: 760px) {
-  .home-heading {
-    min-height: 8.75rem;
-    padding: 1.5rem;
-    margin-bottom: 1.125rem;
-  }
-  .hero-art {
-    max-width: 65%;
-    opacity: 0.2;
-    right: -3rem;
-    width: 15rem;
-  }
   .business-cards {
     gap: 1rem;
   }
@@ -465,5 +361,17 @@ import UpcomingDeadlines from '../components/UpcomingDeadlines.vue';
   .business-card:hover {
     transform: none;
   }
+}
+
+/* Home title: same weight as other page titles, no banner. */
+.home-heading {
+  margin: 0 0 1.25rem;
+}
+.home-heading h1 {
+  margin: 0;
+  font-size: var(--text-page);
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--app-text);
 }
 </style>

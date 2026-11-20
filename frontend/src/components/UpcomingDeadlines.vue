@@ -36,7 +36,7 @@ onMounted(async () => {
 <template>
   <section class="upcoming-deadlines" aria-labelledby="upcoming-deadlines-title" v-loading="busy">
     <div class="upcoming-head">
-      <h2 id="upcoming-deadlines-title">近日期限<small>5年間監視・記録上の期限</small></h2>
+      <h2 id="upcoming-deadlines-title">近日期限</h2>
       <div class="upcoming-counts">
         <router-link
           :to="{ path: '/monitor', query: { status: 'OVERDUE' } }"
@@ -94,12 +94,6 @@ onMounted(async () => {
   font-size: var(--text-base);
   font-weight: 600;
   color: var(--app-brand);
-}
-.upcoming-head h2 small {
-  margin-left: 10px;
-  font-size: var(--text-xs);
-  font-weight: 400;
-  color: var(--app-muted);
 }
 .upcoming-counts {
   display: flex;
@@ -194,10 +188,6 @@ onMounted(async () => {
 @media (max-width: 640px) {
   .upcoming-deadlines {
     padding: 1rem;
-  }
-  .upcoming-head h2 small {
-    display: block;
-    margin: 2px 0 0;
   }
   .upcoming-item {
     gap: 8px;

@@ -34,21 +34,6 @@ export const invoiceFields: ResultField[] = [
   { key: 'contract_total', label: '契約総額' },
   { key: 'contract_party', label: '契約先' }
 ];
-export const extraFields: ResultField[] = [
-  { key: 'manufacturer', label: 'メーカー' },
-  { key: 'invoice_no', label: 'インボイス番号' },
-  { key: 'invoice_total', label: 'インボイス合計' },
-  { key: 'currency_code', label: 'インボイスの通貨' },
-  { key: 'file_name', label: '取込元ファイル' },
-  { key: 'manufacture_year', label: '製造年' }
-];
-export const resultSources: Record<string, string> = {
-  registration: '手入力・未確定',
-  source: 'Excel原資料・未確認',
-  export: '登録済み輸出',
-  invoice: '登録済みインボイス',
-  'invoice-source': 'インボイス原資料・未確認'
-};
 // Translate labels only. Quantities, amounts and their original units are never converted.
 export const unitLabel = (value: string) => ({ PCS: '個', SET: 'セット', PALLET: 'パレット' })[value] || value;
 export const currencyLabel = (value: string) =>

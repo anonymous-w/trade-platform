@@ -86,13 +86,7 @@ watch(
               label="設備・商品名"
               min-width="200"
               show-overflow-tooltip
-            /><el-table-column label="取込元" min-width="220"
-              ><template #default="s"
-                ><span v-if="s.row.file_name"
-                  >{{ s.row.file_name }}{{ s.row.source_row ? ' · Excel ' + s.row.source_row + ' 行' : '' }}</span
-                ><span v-else>—</span></template
-              ></el-table-column
-            ><el-table-column label="完全削除日時" min-width="175"
+            /><el-table-column label="完全削除日時" min-width="175"
               ><template #default="s">{{ date(s.row.changed_at) }}</template></el-table-column
             ><el-table-column prop="changed_by" label="操作者" min-width="130" /><el-table-column
               label="操作"

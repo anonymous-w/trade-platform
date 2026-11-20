@@ -5,7 +5,7 @@ import { ElMessage, type FormInstance, type FormRules } from 'element-plus';
 import { api, errorMessage, user, canImportData } from '../api/http';
 import { useUnsavedChanges } from '../composables/unsavedChanges';
 import { multiplyAmounts } from '../decimalAmount';
-import { businessToday, YEAR_DATE_HINT } from '../deadlineStatus';
+import { businessToday } from '../deadlineStatus';
 const route = useRoute(),
   router = useRouter(),
   kind = route.path.startsWith('/monitor/') ? 'deadline' : String(route.params.kind),
@@ -132,17 +132,6 @@ onMounted(load);
         <p v-if="meta.fileName" class="edit-context">
           {{ meta.fileName }} · Excel {{ meta.sourceRow }} 行<span v-if="meta.currency"> · {{ meta.currency }}</span>
         </p>
-        <p>
-          {{
-            kind === 'deadline'
-              ? '年度ごとの期限日・予定日・完了日を修正できます。原資料（Excel）はそのまま保持します。'
-              : kind === 'invoice-source'
-                ? '数量・単価を変更すると明細金額を再計算します。金額は手動調整できます。'
-                : meta.fileName
-                  ? 'この明細のみを更新します。原Excelを保持し、金額・体積は自動計算しません。'
-                  : 'この明細のみを更新します。金額・体積は自動計算しません。'
-          }}
-        </p>
         <el-form
           id="source-edit-form"
           ref="formRef"
@@ -156,9 +145,7 @@ onMounted(load);
             :class="{ 'deadline-edit-grid': kind === 'deadline' }"
           >
             <template v-for="field in meta.schema" :key="field.key">
-              <div v-if="kind === 'deadline' && field.key === 'year1Text'" class="edit-grid-heading">
-                年度別記録<small>{{ YEAR_DATE_HINT }}</small>
-              </div>
+              <div v-if="kind === 'deadline' && field.key === 'year1Text'" class="edit-grid-heading">年度別記録</div>
               <div v-if="kind === 'deadline' && field.key === 'personInCharge'" class="edit-grid-heading">
                 担当・条件
               </div>
@@ -229,12 +216,6 @@ onMounted(load);
   border-top: 1px solid var(--app-divider);
   font-weight: 600;
   color: var(--app-brand);
-}
-.edit-grid-heading small {
-  display: block;
-  font-size: var(--text-xs);
-  font-weight: 400;
-  color: var(--app-muted);
 }
 .source-edit-grid :deep(.el-form-item__error) {
   position: static;

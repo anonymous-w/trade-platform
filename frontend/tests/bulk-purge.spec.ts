@@ -83,6 +83,6 @@ test('failed purge preserves selection; success removes selected rows and retain
  let final=await finalDialog(page);await final.getByRole('button',{name:'完全削除する',exact:true}).click();await expect(page.locator('.deleted-error')).toContainText('再検索');await expect(page.locator('.deleted-summary')).toContainText('選択中 2 件')
  expect(state.writes[0]).toEqual({records:[{kind:'source',id:1,version:2},{kind:'invoice-source',id:1,version:4}],confirmation:'完全削除'})
  state.fail=false;final=await finalDialog(page);await final.getByRole('button',{name:'完全削除する',exact:true}).click();await expect(page.locator('.deleted-records .el-table__empty-text')).toContainText('この区分')
- await page.getByText('完全削除の履歴',{exact:true}).click();await expect(page.locator('.purge-history')).toContainText('original.xlsx');await page.locator('.purge-history').getByRole('button',{name:'履歴',exact:true}).click();await expect(page.getByRole('dialog',{name:'操作履歴 · C-PACK'})).toContainText('完全削除')
+ await page.getByText('完全削除の履歴',{exact:true}).click();await expect(page.locator('.purge-history')).toContainText('C-PACK');await expect(page.locator('.purge-history')).not.toContainText('xlsx');await page.locator('.purge-history').getByRole('button',{name:'履歴',exact:true}).click();await expect(page.getByRole('dialog',{name:'操作履歴 · C-PACK'})).toContainText('完全削除')
  await expect(page.getByRole('dialog',{name:'操作履歴 · C-PACK'})).not.toContainText('before_values')
 })

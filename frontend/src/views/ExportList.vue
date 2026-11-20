@@ -53,7 +53,7 @@ const form = reactive(readConditions()),
   applied = reactive({ ...form });
 const scopeSource = ref(readSource()),
   scopeBatch = ref(readBatch()),
-  scopeLabel = computed(() => (scopeSource.value === 'invoice' ? 'インボイス集計' : 'パッキングリスト集計'));
+  scopeLabel = computed(() => (scopeSource.value === 'invoice' ? 'インボイス取込分' : 'パッキングリスト取込分'));
 const rows = ref<any[]>([]),
   total = ref(0),
   page = ref(queryPage(route.query)),
@@ -267,8 +267,8 @@ useCachedQuery(load);
     <div class="panel-body">
       <div v-if="scopeSource" class="batch-scope">
         <el-tag closable @close="clearScope"
-          >{{ scopeLabel }}{{ scopeBatch ? ' · 取込管理番号：' + scopeBatch : '' }}</el-tag
-        ><span>{{ rows[0]?.source_file_name }}</span>
+          >{{ scopeLabel }}{{ scopeBatch ? '（No.' + scopeBatch + '）' : '' }}</el-tag
+        >
       </div>
       <div class="result-toolbar">
         <el-tabs v-model="type" class="result-view-tabs" aria-label="帳票の種類" @tab-change="switchType"

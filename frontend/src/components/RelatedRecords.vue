@@ -51,11 +51,6 @@ watch(() => [props.contract, props.kind, props.id], load, { immediate: true });
   <section v-if="(contract || '').trim()" class="panel related-records" v-loading="busy">
     <header class="panel-heading"><h2 class="related-heading">同じ契約番号の資料</h2></header>
     <div class="panel-body">
-      <p class="related-note">
-        契約番号「{{
-          (contract || '').trim()
-        }}」が完全に一致する資料を参考として表示しています。資料同士の関連付けは確認していません。
-      </p>
       <el-alert v-if="failure" :title="failure" type="error" :closable="false" show-icon />
       <div v-else class="related-groups">
         <div v-for="g in groups" :key="g.key" class="related-group">
@@ -95,12 +90,6 @@ watch(() => [props.contract, props.kind, props.id], load, { immediate: true });
   margin: 0;
   font: inherit;
   color: inherit;
-}
-.related-note {
-  margin: 0 0 14px;
-  font-size: var(--text-xs);
-  line-height: 1.7;
-  color: var(--app-muted);
 }
 .related-groups {
   display: grid;

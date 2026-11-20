@@ -24,7 +24,8 @@ const selected = ref<File | null>(null),
   historyBusy = ref(false),
   details = ref<any>(null),
   logs = ref<any[] | null>(null);
-const historyExpanded = ref<string[]>([]);
+// Import history is open by default so recent imports are visible without an extra click.
+const historyExpanded = ref<string[]>(['history']);
 const failure = ref(''),
   previewPage = ref(1),
   previewFilter = ref('all');

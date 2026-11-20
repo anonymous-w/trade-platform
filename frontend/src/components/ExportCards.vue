@@ -14,11 +14,7 @@ const quantity = (row: any) =>
     ? '—'
     : displayValue(row.quantity) + (row.quantity_unit ? ' ' + unitLabel(row.quantity_unit) : '');
 const source = (row: any) =>
-  row.kind === 'registration' || (row.kind === 'invoice-source' && !row.source_batch_id)
-    ? '手入力'
-    : row.source_row != null
-      ? `Excel取込 ・ 行 ${row.source_row}`
-      : 'Excel取込';
+  row.kind === 'registration' || (row.kind === 'invoice-source' && !row.source_batch_id) ? '手入力' : '';
 const dimensions = (row: any) =>
   [row.width_mm, row.depth_mm, row.height_mm].some(v => v != null && v !== '')
     ? [row.width_mm, row.depth_mm, row.height_mm].map(displayValue).join(' × ') + ' mm'

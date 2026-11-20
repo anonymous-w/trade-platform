@@ -19,7 +19,8 @@ const file = ref<File | null>(null),
   saved = ref<any>(null),
   tab = ref('all'),
   previewPage = ref(1);
-const historyExpanded = ref<string[]>([]);
+// Import history is open by default so recent imports are visible without an extra click.
+const historyExpanded = ref<string[]>(['history']);
 const batches = ref<any[]>([]),
   batch = ref<number>(),
   rows = ref<any[]>([]),

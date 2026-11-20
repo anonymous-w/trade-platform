@@ -206,7 +206,8 @@ test('monitor list shows recorded-deadline status, filters by it and keeps the f
   await expect(table.getByRole('row').nth(1)).toContainText('324日超過');
   await expect(table.getByRole('row').nth(2)).toContainText('30日以内');
   await expect(table.getByRole('row').nth(2)).toContainText('あと20日');
-  await expect(page.getByText('監視義務の判定ではありません', { exact: false })).toBeVisible();
+  // Explanations live in the user guide, not on the screen.
+  await expect(page.getByText('監視義務の判定ではありません', { exact: false })).toHaveCount(0);
   // The four search conditions agreed on 2026-11-19 are unchanged; the status filter belongs to the results.
   await expect(page.locator('.monitor-search .el-form-item__label')).toHaveText([
     '契約番号',
@@ -258,7 +259,7 @@ test('monitor detail shows each year status and records with the same contract n
   await expect(years.getByRole('row').nth(4)).toContainText('完了');
   const related = page.locator('.related-records');
   await expect(related.getByRole('heading', { name: '同じ契約番号の資料' })).toBeVisible();
-  await expect(related).toContainText('関連付けは確認していません');
+  await expect(related).not.toContainText('関連付けは確認していません');
   const lookup = calls(requests, '/related-records').at(-1)!;
   expect([lookup.searchParams.get('contract'), lookup.searchParams.get('kind'), lookup.searchParams.get('id')]).toEqual(
     ['SDK117', 'deadline', '4']
@@ -346,7 +347,7 @@ test('monitoring edit offers due, planned and completion dates per year and bloc
   });
   await page.goto('/monitor/4/edit');
   await expect(page.getByText('年度別記録', { exact: false }).first()).toBeVisible();
-  await expect(page.getByText('完了日を入力すると、その年度の期限通知は止まります', { exact: false })).toBeVisible();
+  await expect(page.getByText('完了日を入力すると、その年度の期限通知は止まります', { exact: false })).toHaveCount(0);
   await expect(page.getByLabel('1年目 期限日', { exact: true })).toHaveValue('2025-12-31');
   const completed = page.getByLabel('1年目 完了日', { exact: true });
   expect(await completed.getAttribute('max')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -365,5 +366,93 @@ test('monitoring edit offers due, planned and completion dates per year and bloc
         .boundingBox()
     );
   expect(new Set(boxes.map(b => Math.round(b!.y))).size).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test('clicking a notification marks it read and opens its record; notices without a target only mark read', async ({
+  page
+}) => {
+  const { errors } = await setup(page);
+  const reads: string[] = [];
+  await page.route('**/api/notifications**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (route.request().method() === 'POST') {
+      reads.push(path);
+      return route.fulfill({ json: { ok: true } });
+    }
+    if (path.endsWith('/unread-count')) return route.fulfill({ json: { unreadCount: 2, readCount: 0 } });
+    return route.fulfill({
+      json: {
+        hasMore: false,
+        unreadCount: 2,
+        readCount: 0,
+        rows: [
+          {
+            id: 2,
+            type: 'DEADLINE',
+            message: '【期限超過】契約 SDK117',
+            createdAt: '2026-11-20T00:00:00Z',
+            readAt: null,
+            link: '/monitor/4'
+          },
+          {
+            id: 1,
+            type: 'OPERATION_FAILED',
+            message: '取込みに失敗しました',
+            createdAt: '2026-11-19T00:00:00Z',
+            readAt: null,
+            link: null
+          }
+        ]
+      }
+    });
+  });
+  await page.goto('/exports');
+  await page.getByRole('button', { name: /通知：未読/ }).click();
+  const items = page.locator('.notification-item');
+  await expect(items.first()).toContainText('開く');
+  await expect(items.nth(1)).not.toContainText('開く');
+  await items.nth(1).locator('.notification-content').click();
+  await expect.poll(() => reads).toContain('/api/notifications/1/read');
+  await expect(page).toHaveURL(/\/exports/);
+  await items.first().locator('.notification-content').click();
+  await expect(page).toHaveURL(/\/monitor\/4$/);
+  expect(reads).toContain('/api/notifications/2/read');
+  await expect(page.locator('.notification-popover')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('heading, select-all and pager counts stay equal when the status filter changes', async ({ page }) => {
+  const { errors } = await setup(page);
+  await page.route('**/api/deadlines?*', route => {
+    const status = new URL(route.request().url()).searchParams.get('status');
+    return route.fulfill({
+      json: {
+        total: status === 'SOON' ? 0 : 2,
+        rows:
+          status === 'SOON'
+            ? []
+            : [
+                { permit_id: 4, contract_no: 'SDK117', years_json: '[]' },
+                { permit_id: 3, contract_no: 'SDK112', years_json: '[]' }
+              ]
+      }
+    });
+  });
+  await page.goto('/monitor');
+  const counts = async () => [
+    await page.locator('.monitor-result-heading span').first().innerText(),
+    await page.locator('.output-selection button').first().innerText(),
+    await page.locator('.el-pagination__total').innerText()
+  ];
+  await expect.poll(counts).toEqual(['検索結果（2 件）', '検索結果をすべて選択（2 件）', '総計 2 件']);
+  for (const [label, n] of [
+    ['30日以内', 0],
+    ['すべて', 2],
+    ['30日以内', 0]
+  ] as const) {
+    await page.getByRole('radio', { name: label, exact: true }).click({ force: true });
+    await expect.poll(counts).toEqual([`検索結果（${n} 件）`, `検索結果をすべて選択（${n} 件）`, `総計 ${n} 件`]);
+  }
   expect(errors).toEqual([]);
 });
