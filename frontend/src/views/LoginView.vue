@@ -119,7 +119,6 @@ async function submit(event: Event) {
   width: 480px;
   max-width: 100%;
   padding: 32px;
-  border-radius: 20px;
 }
 .login-brand {
   padding-bottom: 28px;
@@ -136,22 +135,18 @@ async function submit(event: Event) {
 .login-system-title {
   margin: 18px 0 8px;
   color: var(--app-brand);
-  font-size: 25px;
   font-weight: 700;
   line-height: 1.5;
 }
 .login-system-subtitle {
   margin: 0;
   color: var(--app-secondary);
-  font-size: 12px;
   font-weight: 500;
   line-height: 1.6;
-  letter-spacing: 0.02em;
   overflow-wrap: anywhere;
 }
 .login-card .login-heading {
   margin: 28px 0 16px;
-  font-size: 20px;
   line-height: 1.5;
 }
 .login-card .el-alert {
@@ -168,12 +163,9 @@ async function submit(event: Event) {
   min-height: 44px;
   padding-right: 18px;
   padding-left: 18px;
-  border-radius: 999px;
 }
 .login-form .el-button {
   height: 44px;
-  border-radius: 999px;
-  font-weight: 700;
 }
 .login-password-options {
   margin: 0 0 18px;
@@ -204,13 +196,8 @@ async function submit(event: Event) {
   .login-card {
     padding: 28px 24px;
   }
-  .login-system-title {
-    font-size: 22px;
-  }
 }
-</style>
 
-<style scoped>
 .login-wrap {
   background: radial-gradient(ellipse at 20% 10%, #e8edf5, transparent 60%), var(--app-background);
 }

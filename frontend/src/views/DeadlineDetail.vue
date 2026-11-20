@@ -203,9 +203,6 @@ onMounted(load);
   font-size: var(--text-sm);
   color: var(--app-secondary);
 }
-.detail-bottom {
-  margin: 16px 0;
-}
 .deadline-detail :deep(.el-descriptions__table) {
   table-layout: fixed;
 }

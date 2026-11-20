@@ -270,25 +270,17 @@ useCachedQuery(load);
   font-size: var(--text-sm);
 }
 .export-search .panel-heading {
-  padding: 12px 16px;
   background: var(--app-surface);
   border-bottom: 1px solid var(--app-divider);
 }
 .export-search h2 {
   margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
   line-height: 1.5;
   color: var(--app-brand);
-}
-.export-search .panel-body,
-.result-panel .panel-body {
-  padding: 16px;
 }
 .export-search-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 20px;
 }
 .export-search-grid .el-form-item {
   min-width: 0;
@@ -296,13 +288,10 @@ useCachedQuery(load);
 }
 .export-search :deep(.el-form-item__label) {
   font-family: inherit;
-  font-size: 0.875rem;
-  font-weight: 600;
   line-height: 1.5;
   height: auto;
   margin-bottom: 6px;
   padding: 0;
-  color: var(--app-secondary);
 }
 .export-search :deep(.el-input__wrapper) {
   border-radius: 8px;
@@ -325,11 +314,9 @@ useCachedQuery(load);
 }
 .search-actions {
   justify-content: flex-end;
-  margin-top: 14px;
 }
 .search-actions .el-button {
   min-width: 80px;
-  border-radius: 6px;
   font-family: inherit;
   font-size: 0.875rem;
 }
@@ -337,14 +324,11 @@ useCachedQuery(load);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
-  margin-bottom: 16px;
   border-bottom: 1px solid var(--app-border);
 }
 .result-count {
   flex-shrink: 0;
   white-space: nowrap;
-  color: var(--app-muted);
   font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
 }
@@ -375,14 +359,11 @@ useCachedQuery(load);
   float: none;
 }
 .result-view-tabs :deep(.el-tabs__item) {
-  height: 44px;
   padding: 0 !important;
   border: 0;
   border-radius: 0;
   background: transparent;
   color: var(--app-muted);
-  font-family: inherit;
-  font-size: 0.9375rem;
   font-weight: 400;
   line-height: 1.5;
   white-space: nowrap;
@@ -395,12 +376,7 @@ useCachedQuery(load);
   font-weight: 600;
 }
 .business-table-wrap :deep(.el-table__header th) {
-  background: var(--app-tint);
-  color: var(--app-brand);
   font-weight: 600;
-}
-.business-table-wrap :deep(.el-table__header tr:nth-child(2) th) {
-  background: #f5f8fb;
 }
 .business-table-wrap :deep(.el-table__header .cell) {
   word-break: normal;
@@ -430,31 +406,16 @@ useCachedQuery(load);
 @media (max-width: 640px) {
   .export-search-grid {
     grid-template-columns: 1fr;
-    gap: 12px;
-  }
-  .export-search .panel-body,
-  .result-panel .panel-body {
-    padding: 12px;
-  }
-  .result-toolbar {
-    gap: 10px;
-    margin-bottom: 12px;
   }
   .result-view-tabs :deep(.el-tabs__nav) {
     gap: 16px;
-  }
-  .result-view-tabs :deep(.el-tabs__item) {
-    height: 40px;
-    font-size: 0.8125rem;
   }
   .result-footer .business-pagination {
     max-width: 100%;
     flex-shrink: 1;
   }
 }
-</style>
 
-<style scoped>
 .export-search .panel-heading {
   padding: 14px 20px;
 }
@@ -543,9 +504,7 @@ useCachedQuery(load);
     margin-top: 16px;
   }
 }
-</style>
 
-<style scoped>
 /* Wide screens: conditions and buttons share one row; narrower screens keep the buttons below. */
 .search-layout {
   display: grid;

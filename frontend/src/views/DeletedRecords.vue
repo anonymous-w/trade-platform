@@ -364,19 +364,10 @@ watch(
   </template>
 </template>
 <style scoped>
-.deleted-page-toolbar {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 16px;
-}
 .deleted-summary {
-  display: flex;
   justify-content: space-between;
   gap: 16px;
   align-items: center;
-  margin-bottom: 12px;
-  font-size: var(--text-sm);
-  color: var(--app-secondary);
 }
 .deleted-actions {
   display: flex;
@@ -411,9 +402,7 @@ watch(
     margin-right: 8px;
   }
 }
-</style>
 
-<style scoped>
 .deleted-records :deep(.deleted-clickable-row > td) {
   cursor: pointer;
 }
@@ -426,32 +415,7 @@ watch(
 .deleted-records :deep(.deleted-selected-row:hover > td.el-table__cell) {
   background: #e1ecfc !important;
 }
-</style>
-<style scoped>
-.bulk-actions {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-}
-.bulk-actions > span {
-  font-size: 0.8125rem;
-  color: var(--app-secondary);
-}
-.bulk-actions > .el-button {
-  margin-left: auto;
-}
-@media (max-width: 640px) {
-  .bulk-actions > .el-button {
-    max-width: 100%;
-    font-size: 0.8125rem;
-  }
-}
-</style>
 
-<style scoped>
 .deleted-summary {
   display: inline;
   font-size: var(--text-sm);
@@ -462,9 +426,7 @@ watch(
   margin-bottom: 12px;
   gap: 8px 12px;
 }
-</style>
 
-<style scoped>
 .deleted-result-toolbar {
   display: flex;
   align-items: center;

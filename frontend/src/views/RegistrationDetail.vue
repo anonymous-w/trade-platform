@@ -73,13 +73,4 @@ onMounted(load);
     >
   </div>
 </template>
-<style scoped>
-.registration-detail-actions {
-  justify-content: flex-start;
-  margin-top: 16px;
-}
-.registration-detail-actions > .el-button {
-  margin-left: 0;
-  min-height: 38px;
-}
-</style>
+<style scoped></style>

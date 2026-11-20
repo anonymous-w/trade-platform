@@ -490,7 +490,6 @@ onMounted(load);
   </template>
 </template>
 <style scoped>
-.user-toolbar,
 .user-row-actions,
 .user-pagination {
   display: flex;
@@ -498,11 +497,6 @@ onMounted(load);
   gap: 10px;
   flex-wrap: wrap;
 }
-.user-toolbar {
-  justify-content: space-between;
-  margin-bottom: 16px;
-}
-.user-toolbar > .el-button,
 .user-row-actions > .el-button,
 .user-search-actions > .el-button {
   margin-left: 0;

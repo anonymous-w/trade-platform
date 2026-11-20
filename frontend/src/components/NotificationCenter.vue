@@ -223,24 +223,16 @@ onBeforeUnmount(() => {
 .notification-heading {
   font-size: 16px;
 }
-.notification-help {
-  font-size: 12px;
-  color: #64748b;
-  margin: 8px 0 12px;
-}
 .notification-list {
   max-height: min(480px, 65vh);
   overflow-y: auto;
 }
 .notification-item {
-  display: block;
   width: 100%;
   text-align: left;
   background: #fff;
   border: 0;
   border-bottom: 1px solid #e8edf3;
-  padding: 12px;
-  cursor: pointer;
   color: #334155;
   font: inherit;
 }
@@ -251,7 +243,6 @@ onBeforeUnmount(() => {
 .notification-item.unread {
   background: #f0f7ff;
   border-left: 3px solid #409eff;
-  padding-left: 9px;
 }
 .notification-meta {
   font-size: 12px;
@@ -284,8 +275,7 @@ onBeforeUnmount(() => {
   display: block;
   margin: 12px auto;
 }
-</style>
-<style scoped>
+
 .notification-heading {
   flex-wrap: wrap;
   padding-bottom: 12px;

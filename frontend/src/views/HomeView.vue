@@ -172,12 +172,9 @@ import BusinessIcon from '../components/BusinessIcon.vue';
     padding-top: 20px;
   }
 }
-</style>
-<style scoped>
+
 .business-home {
-  max-width: 74rem;
   margin: 0 auto;
-  min-height: calc(100dvh - 8.5rem);
   display: flex;
   flex-direction: column;
   color: var(--app-text);
@@ -188,13 +185,8 @@ import BusinessIcon from '../components/BusinessIcon.vue';
   align-items: center;
   justify-content: space-between;
   gap: 1.5rem;
-  min-height: 13.5rem;
-  padding: 2rem 2.375rem;
-  margin-bottom: 2rem;
   overflow: hidden;
   border: 1px solid var(--app-border);
-  border-radius: 1.125rem;
-  background: linear-gradient(115deg, var(--app-surface), var(--app-tint));
 }
 .hero-copy {
   position: relative;
@@ -202,29 +194,17 @@ import BusinessIcon from '../components/BusinessIcon.vue';
   min-width: 0;
 }
 .home-heading h1 {
-  margin: 0 0 0.75rem;
-  font-size: var(--text-hero);
-  font-weight: 700;
-  letter-spacing: 0.025em;
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
-.heading-mark {
-  color: var(--app-primary);
-  margin-left: 2px;
-}
 .hero-art {
-  width: 19.375rem;
   height: auto;
   flex-shrink: 0;
-  max-width: 35%;
-  margin: -0.75rem -0.375rem -0.75rem 0;
 }
 
 .business-cards {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.375rem;
 }
 .business-card {
   --module-color: #3d6e96;
@@ -236,14 +216,7 @@ import BusinessIcon from '../components/BusinessIcon.vue';
   text-decoration: none;
   color: inherit;
   background: var(--app-surface);
-  padding: 1.5625rem 1.75rem 1.1875rem;
   border: 1px solid var(--app-border);
-  border-radius: 0.9375rem;
-  box-shadow: 0 3px 8px #203b5203;
-  transition:
-    transform 0.2s,
-    border-color 0.2s,
-    box-shadow 0.2s;
 }
 .module-02 {
   --module-color: #3e7279;
@@ -257,11 +230,6 @@ import BusinessIcon from '../components/BusinessIcon.vue';
   --module-color: #5f6c91;
   --module-bg: #f0f2f8;
 }
-.business-card:hover {
-  transform: translateY(-3px);
-  border-color: #9eb7cb;
-  box-shadow: 0 10px 26px #203b520a;
-}
 .business-card:focus-visible {
   outline: 3px solid var(--app-focus);
   outline-offset: 4px;
@@ -270,14 +238,10 @@ import BusinessIcon from '../components/BusinessIcon.vue';
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 1.1875rem;
 }
 .business-icon {
   display: grid;
   place-items: center;
-  width: 2.875rem;
-  height: 2.875rem;
-  border-radius: 0.8125rem;
   color: var(--module-color);
   background: var(--module-bg);
 }
@@ -288,29 +252,20 @@ import BusinessIcon from '../components/BusinessIcon.vue';
 .business-number {
   align-self: flex-start;
   margin-top: 2px;
-  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.1em;
-  color: var(--app-muted);
 }
 .card-copy h2 {
-  font-size: var(--text-card);
   line-height: 1.6;
-  font-weight: 600;
   margin: 0 0 0.4375rem;
-  letter-spacing: 0.01em;
   overflow-wrap: anywhere;
 }
 .card-copy p {
-  font-size: var(--text-sm);
-  line-height: 1.85;
-  color: var(--app-secondary);
   margin: 0 0 1.25rem;
   overflow-wrap: anywhere;
 }
 .card-bottom {
   margin-top: auto;
-  padding-top: 0.8125rem;
   border-top: 1px solid var(--app-divider);
   display: flex;
   align-items: center;
@@ -324,18 +279,14 @@ import BusinessIcon from '../components/BusinessIcon.vue';
   gap: 0.5625rem;
   flex-shrink: 0;
   margin-left: auto;
-  font-size: var(--text-sm);
   font-weight: 500;
   color: var(--app-primary);
 }
 .business-arrow {
   display: grid;
   place-items: center;
-  width: 1.875rem;
-  height: 1.875rem;
   border: 1px solid var(--app-border);
   border-radius: 50%;
-  background: var(--app-surface);
   transition:
     background 0.2s,
     color 0.2s,
@@ -357,105 +308,37 @@ import BusinessIcon from '../components/BusinessIcon.vue';
   flex-wrap: wrap;
   margin-top: auto;
   padding: 1.875rem 0 0.25rem;
-  font-size: var(--text-xs);
   line-height: 1.8;
   color: var(--app-muted);
 }
-@media (min-width: 1500px) {
-  .home-heading {
-    min-height: 14.375rem;
-    padding-left: 2.75rem;
-  }
-  .hero-art {
-    width: 21.875rem;
-  }
-  .business-card {
-    padding: 1.8125rem 2rem 1.375rem;
-  }
-  .card-top {
-    margin-bottom: 1.375rem;
-  }
-  .card-copy p {
-    margin-bottom: 1.5rem;
-  }
-}
 @media (max-width: 1000px) {
   .home-heading {
-    padding: 1.625rem;
     gap: 0.75rem;
-  }
-  .hero-art {
-    width: 14.375rem;
-    margin-right: -1.375rem;
-  }
-  .business-card {
-    padding: 1.4375rem 1.375rem 1.0625rem;
   }
 }
 @media (max-width: 760px) {
   .business-cards {
     grid-template-columns: 1fr;
-    gap: 1rem;
-  }
-  .home-heading {
-    min-height: 11.25rem;
-    margin-bottom: 1.6875rem;
-    padding: 1.6875rem 1.5625rem;
   }
   .hero-art {
     position: absolute;
-    right: -3.75rem;
     bottom: 0.375rem;
-    width: 15rem;
-    max-width: 70%;
-    opacity: 0.18;
   }
   .hero-copy {
     max-width: 100%;
   }
-  .business-card {
-    padding: 1.375rem 1.5rem 1rem;
-  }
-  .card-top {
-    margin-bottom: 0.875rem;
-  }
-  .card-copy p {
-    margin-bottom: 1.0625rem;
-  }
-  .business-icon {
-    width: 2.6875rem;
-    height: 2.6875rem;
-  }
   .business-footer {
-    padding-top: 1.5625rem;
     gap: 0.25rem;
     flex-direction: column;
   }
 }
 @media (max-width: 380px) {
-  .home-heading {
-    padding: 1.5rem 1.25rem;
-  }
-  .business-card {
-    padding: 1.3125rem 1.25rem 0.9375rem;
-  }
   .hero-art {
     right: -5.625rem;
     opacity: 0.14;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .business-card,
-  .business-arrow {
-    transition: none;
-  }
-  .business-card:hover {
-    transform: none;
-  }
-}
-</style>
 
-<style scoped>
 .business-home {
   max-width: 76rem;
   min-height: calc(100dvh - 9rem);

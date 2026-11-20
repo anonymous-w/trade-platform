@@ -1,3 +1,469 @@
+/* Base layout (formerly style.css) */
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+.shell {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+.sidebar {
+  background: linear-gradient(180deg, #153b62 0%, #14324d 100%);
+  display: flex;
+  flex-direction: column;
+}
+.brand {
+  color: white;
+  font-size: 17px;
+  font-weight: 700;
+  padding: 27px 20px 18px;
+  line-height: 1.7;
+}
+.main-menu {
+  background: transparent;
+  border: 0;
+  flex: 1;
+}
+.main-menu .el-menu-item {
+  color: #f0f7ff;
+  margin: 5px 10px;
+  border-radius: 7px;
+  font-weight: 600;
+}
+.main-menu .el-menu-item:hover {
+  color: white;
+  background: #28547e;
+}
+.main-menu .el-menu-item.is-active {
+  color: white;
+  background: #1463bb;
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.user-label {
+  color: #36536d;
+}
+.user-label small {
+  font-size: 11px;
+  color: #789;
+  display: block;
+  text-align: right;
+}
+.content {
+  padding: 16px 24px;
+}
+.panel {
+  background: #fff;
+  border: 1px solid #cddff1;
+  margin-bottom: 18px;
+  overflow: hidden;
+}
+.panel-body {
+  padding: 18px;
+}
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.inline-stats {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.small {
+  font-size: 12px;
+}
+.summary {
+  padding: 13px;
+  border: 1px solid #d0e1f1;
+  border-radius: 7px;
+}
+.full-width {
+  width: 100%;
+}
+.login-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(130deg, #e4f1fc, #fdfefe);
+}
+.login-card {
+  background: white;
+  padding: 38px;
+  border: 1px solid #ccdef0;
+  border-radius: 12px;
+  width: 400px;
+  box-shadow: 0 20px 70px #153b631b;
+}
+.login-card h2 {
+  margin: 27px 0 5px;
+}
+.login-card form {
+  margin-top: 20px;
+}
+.banner {
+  border-left: 4px solid #d6a146;
+  padding: 10px 14px;
+  background: #fffbec;
+  color: #836129;
+  margin-bottom: 18px;
+}
+.back {
+  margin-bottom: 20px;
+}
+.pdf-frame {
+  display: block;
+  width: 100%;
+  height: 75vh;
+  border: 1px solid #b8cde2;
+  background: #fff;
+}
+.page-loading {
+  padding: 50px;
+  text-align: center;
+}
+.scrollable-table {
+  overflow-x: auto;
+}
+.scrollable-table .el-table {
+  min-width: 780px;
+}
+@media (max-width: 900px) {
+  .content {
+    padding: 14px;
+  }
+  .sidebar {
+    width: 175px !important;
+  }
+  .brand {
+    font-size: 14px;
+  }
+}
+@media print {
+  .sidebar,
+  .topbar,
+  .toolbar,
+  .actions,
+  .back,
+  .el-button {
+    display: none !important;
+  }
+  .content {
+    padding: 0;
+  }
+  .panel {
+    break-inside: avoid;
+  }
+}
+
+.shell > .el-container {
+  min-width: 0;
+}
+.content {
+  min-width: 0;
+}
+.el-form--inline {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.el-form--inline .el-form-item {
+  margin-right: 0;
+}
+.el-form--inline .el-input {
+  max-width: 100%;
+}
+.toolbar {
+  flex-wrap: wrap;
+}
+.login-card {
+  max-width: calc(100vw - 32px);
+}
+.login-wrap {
+  min-height: 100dvh;
+  height: auto;
+  padding: 24px 0;
+}
+.el-pagination {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.el-descriptions__body {
+  overflow-x: auto;
+}
+.el-table .cell {
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .shell {
+    flex-direction: column;
+  }
+  .sidebar {
+    width: 100% !important;
+  }
+  .brand {
+    font-size: 15px;
+  }
+  .brand br {
+    display: none;
+  }
+  .main-menu {
+    display: flex;
+    overflow-x: auto;
+    flex: none;
+  }
+  .main-menu .el-menu-item {
+    flex-shrink: 0;
+    margin: 2px;
+    padding: 0 12px !important;
+    height: 44px;
+  }
+  .panel-body {
+    padding: 12px;
+  }
+  .toolbar > .actions {
+    width: 100%;
+  }
+  .actions .el-select {
+    max-width: 100%;
+  }
+  .el-form--inline .el-form-item {
+    width: 100%;
+  }
+  .el-form--inline .el-form-item__content {
+    min-width: 0;
+  }
+  .login-card {
+    padding: 26px;
+  }
+  .pdf-frame {
+    height: 65vh;
+  }
+}
+
+/* Keep navigation and logout visible while only the business content scrolls. */
+.workspace {
+  min-height: 0;
+  flex-direction: column;
+}
+.sidebar {
+  flex-shrink: 0;
+  min-height: 0;
+}
+.main-menu {
+  min-height: 0;
+  overflow-y: auto;
+}
+.topbar {
+  flex-shrink: 0;
+  gap: 16px;
+}
+.user-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-shrink: 0;
+}
+.user-name {
+  display: block;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.logout-button {
+  flex-shrink: 0;
+}
+.content {
+  min-height: 0;
+  overflow: auto;
+}
+@media (max-width: 640px) {
+  .workspace {
+    flex: 1;
+  }
+  .sidebar {
+    overflow: visible;
+  }
+  .main-menu {
+    overflow-y: hidden;
+  }
+  .user-name {
+    max-width: 90px;
+  }
+  .brand {
+    padding: 8px 14px;
+  }
+}
+@media print {
+  .shell,
+  .workspace,
+  .content {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+}
+
+/* One compact module title, or a breadcrumb on detail and preview routes. */
+.page-navigation {
+  flex: 1;
+  min-width: 0;
+}
+.module-title {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 650;
+  margin: 0;
+  color: #193655;
+}
+.page-navigation .el-breadcrumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.page-navigation .el-breadcrumb__item {
+  display: flex;
+  align-items: center;
+  float: none;
+  max-width: 100%;
+}
+.page-navigation .el-breadcrumb__inner {
+  overflow-wrap: anywhere;
+}
+.page-navigation .el-breadcrumb__separator {
+  margin: 0 8px;
+}
+.content .el-tabs > .el-tabs__header {
+  margin-bottom: 14px;
+}
+.content .el-tabs__item {
+  height: 40px;
+  font-weight: 600;
+}
+@media (max-width: 640px) {
+  .topbar {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .page-navigation {
+    flex-basis: 100%;
+  }
+  .user-actions {
+    margin-left: auto;
+  }
+  .module-title {
+    font-size: 15px;
+  }
+}
+
+.detail-toolbar {
+  justify-content: flex-end;
+}
+
+/* Business menu and shared module presentation. */
+.system-home {
+  text-decoration: none;
+  display: block;
+}
+.topbar {
+  background: #193e60;
+  border-bottom: 1px solid #15324e;
+  min-height: 64px;
+  height: auto;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+.system-name {
+  color: #fff;
+  text-decoration: none;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.topbar .user-label {
+  color: #fff;
+}
+.topbar .user-label small {
+  color: #c2d3e3;
+}
+.content > .page-navigation .module-title {
+  margin: 14px 0 0;
+}
+.business-form-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0 20px;
+}
+.registration-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.business-table-wrap {
+  max-width: 100%;
+  min-width: 0;
+}
+.business-pagination {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 18px;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.business-form-grid .el-form-item {
+  min-width: 0;
+}
+.business-form-grid .el-form-item__content {
+  min-width: 0;
+}
+.el-message-box {
+  max-width: min(var(--el-messagebox-width, 420px), calc(100vw - 32px));
+}
+@media (max-width: 1100px) {
+  .business-form-grid,
+  .registration-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .system-name {
+    font-size: 17px;
+  }
+}
+@media (max-width: 640px) {
+  .business-form-grid,
+  .registration-grid {
+    grid-template-columns: 1fr;
+  }
+  .topbar {
+    padding: 12px 14px;
+  }
+  .system-name {
+    width: 100%;
+    font-size: 17px;
+  }
+  .user-actions {
+    max-width: 100%;
+    gap: 10px;
+  }
+}
+
+/* Theme (formerly theme.css) */
 /* Shared typography and palette. Keep rem bounds so browser text preferences work.
    Japanese UI fonts are local fallbacks; no remote font request is necessary. */
 :root {
@@ -82,19 +548,9 @@ textarea {
 a {
   color: var(--app-primary);
 }
-.muted,
-.data-note,
-.field-label {
-  color: var(--app-muted);
-}
-.data-note,
-.field-label,
 .small {
   font-size: var(--text-sm);
   line-height: 1.8;
-}
-.field-value {
-  font-variant-numeric: tabular-nums;
 }
 .panel {
   border-color: var(--app-border);
@@ -115,8 +571,6 @@ a {
   background: var(--app-tint);
 }
 .content > .page-navigation .module-title {
-  font-size: var(--text-page);
-  font-weight: 700;
   line-height: 1.5;
   color: var(--app-text);
   overflow-wrap: anywhere;
@@ -129,11 +583,7 @@ a {
   font-size: var(--text-sm);
 }
 .el-table {
-  font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
-}
-.el-table .cell {
-  line-height: 1.7;
 }
 .el-form-item__label {
   font-weight: 500;

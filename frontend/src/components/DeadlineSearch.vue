@@ -339,9 +339,7 @@ useCachedQuery(load);
   white-space: pre-wrap;
   line-height: 1.6;
 }
-</style>
 
-<style scoped>
 .monitor-search > .panel-heading {
   padding: 14px 20px;
   font-size: var(--text-base);
@@ -403,9 +401,7 @@ useCachedQuery(load);
     margin-top: 16px;
   }
 }
-</style>
 
-<style scoped>
 /* Wide screens: conditions and buttons share one row; narrower screens keep the buttons below. */
 .search-layout {
   display: grid;

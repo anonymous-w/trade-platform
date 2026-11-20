@@ -186,13 +186,10 @@ onMounted(load);
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 16px;
-  padding: 16px 20px;
   margin-top: 4px;
   margin-bottom: 8px;
   border: 1px solid var(--app-border);
   border-radius: 10px;
-  background: var(--app-surface);
-  box-shadow: 0 3px 12px #203b5204;
 }
 .secondary-actions,
 .primary-actions {
@@ -266,8 +263,6 @@ onMounted(load);
 }
 @media (max-width: 640px) {
   .registration-actions {
-    padding: 12px;
-    gap: 10px;
     border-radius: 8px;
   }
   .secondary-actions,
@@ -294,8 +289,7 @@ onMounted(load);
     min-width: 80px;
   }
 }
-</style>
-<style scoped>
+
 .registration-actions {
   position: sticky;
   bottom: 12px;
@@ -340,9 +334,7 @@ onMounted(load);
     box-shadow: none;
   }
 }
-</style>
 
-<style scoped>
 .registration-grid {
   row-gap: 8px;
 }

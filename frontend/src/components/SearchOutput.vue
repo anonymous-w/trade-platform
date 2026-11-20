@@ -321,9 +321,7 @@ async function output(print = false) {
     justify-content: flex-end;
   }
 }
-</style>
 
-<style scoped>
 .search-output :deep(.output-clickable-row > td) {
   cursor: pointer;
 }
