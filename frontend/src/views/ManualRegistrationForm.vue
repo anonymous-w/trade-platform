@@ -7,6 +7,8 @@ import { emptyManual, manualGroups, type ManualType } from '../manualRegistratio
 import { multiplyAmounts } from '../decimalAmount';
 import { useUnsavedChanges } from '../composables/unsavedChanges';
 import { businessToday } from '../deadlineStatus';
+import DetailPageActions from '../components/DetailPageActions.vue';
+import BackButton from '../components/BackButton.vue';
 const props = defineProps<{ kind: ManualType }>(),
   router = useRouter(),
   form = ref(emptyManual(props.kind)),
@@ -167,12 +169,13 @@ function clear() {
       </div>
     </section>
   </el-form>
+  <DetailPageActions><BackButton :disabled="busy" @click="router.push('/home')" /></DetailPageActions>
   <div class="manual-registration-actions">
-    <el-button :disabled="busy" @click="router.push('/home')">戻る</el-button>
     <div>
-      <span v-if="dirty" class="manual-unsaved">未保存</span
-      ><el-button :disabled="busy || !canWrite" @click="clear">クリア</el-button
+      <span v-if="dirty" class="manual-unsaved" role="status">未保存</span
+      ><el-button class="clear-button" :disabled="busy || !canWrite" @click="clear">クリア</el-button
       ><el-button
+        class="registration-submit"
         type="primary"
         native-type="submit"
         form="manual-registration-form"
@@ -247,6 +250,59 @@ function clear() {
   }
   .manual-registration-actions > div {
     gap: 8px;
+  }
+}
+/* Same action bar as the packing-list form (sizes, colours, unsaved marker). */
+.manual-registration-actions .el-button {
+  min-width: 96px;
+  height: auto;
+  padding: 10px 20px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.manual-registration-actions .clear-button {
+  --el-button-border-color: #cedbe6;
+  --el-button-text-color: var(--app-secondary);
+}
+.manual-registration-actions .clear-button:not(.is-disabled):hover {
+  color: var(--app-primary);
+  border-color: #9bb4c9;
+  background: #f6f9fc;
+}
+.manual-registration-actions .registration-submit {
+  min-width: 120px;
+  font-weight: 600;
+}
+.manual-registration-actions .registration-submit:not(.is-disabled) {
+  box-shadow: 0 3px 8px #1f405b14;
+}
+.manual-unsaved {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.manual-unsaved::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ad853d;
+}
+@media (max-width: 640px) {
+  .manual-registration-actions .el-button {
+    min-height: 44px;
+    min-width: 64px;
+    padding: 10px 12px;
+    font-size: 0.8125rem;
+  }
+  .manual-registration-actions .registration-submit {
+    min-width: 80px;
+  }
+  .manual-unsaved {
+    font-size: 0.6875rem;
+    gap: 4px;
   }
 }
 </style>

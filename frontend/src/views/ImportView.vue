@@ -4,6 +4,8 @@ import { useRoute, useRouter } from 'vue-router';
 import DeadlineImportPanel from '../components/DeadlineImportPanel.vue';
 import PackingImportPanel from '../components/PackingImportPanel.vue';
 import WorkbookSourceImportPanel from '../components/WorkbookSourceImportPanel.vue';
+import DetailPageActions from '../components/DetailPageActions.vue';
+import BackButton from '../components/BackButton.vue';
 type ImportType = 'packing' | 'invoice' | 'monitor';
 const route = useRoute(),
   router = useRouter(),
@@ -27,6 +29,7 @@ watch(type, value => {
 });
 </script>
 <template>
+  <DetailPageActions><BackButton @click="router.push('/home')" /></DetailPageActions>
   <div class="import-type-switch">
     <el-radio-group v-model="type" aria-label="取込みデータの種類"
       ><el-radio-button value="invoice">インボイス集計</el-radio-button

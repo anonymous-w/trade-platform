@@ -5,6 +5,8 @@ import { ElMessage, type FormInstance, type FormRules } from 'element-plus';
 import { api, errorMessage, user, canImportData } from '../api/http';
 import { emptyRegistration, registrationGroups } from '../registrationFields';
 import { useUnsavedChanges } from '../composables/unsavedChanges';
+import DetailPageActions from '../components/DetailPageActions.vue';
+import BackButton from '../components/BackButton.vue';
 const route = useRoute(),
   router = useRouter(),
   editing = computed(() => !!route.params.id);
@@ -148,19 +150,10 @@ onMounted(load);
       </div>
     </section>
   </el-form>
+  <DetailPageActions><BackButton :disabled="busy" @click="back" /></DetailPageActions>
   <div class="registration-actions" role="group" aria-label="登録操作">
     <div class="secondary-actions">
-      <el-button class="back-button" native-type="button" :disabled="busy" @click="back"
-        ><svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-          <path
-            d="m8 5-5 5 5 5M3 10h13"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          /></svg
-        ><span>戻る</span></el-button
-      ><span v-if="dirty" class="unsaved-status" role="status">未保存</span
+      <span v-if="dirty" class="unsaved-status" role="status">未保存</span
       ><el-button v-if="failure && editing && !loaded" native-type="button" @click="load">再試行</el-button
       ><el-button v-if="failure" native-type="button" @click="router.push('/exports')">既存記録を確認</el-button>
     </div>
@@ -217,28 +210,6 @@ onMounted(load);
   outline: 2px solid var(--app-focus);
   outline-offset: 3px;
 }
-.registration-actions .back-button {
-  min-width: 80px;
-  padding-left: 8px;
-  padding-right: 12px;
-  border-color: transparent;
-  background: transparent;
-  color: var(--app-secondary);
-}
-.back-button svg {
-  width: 18px;
-  height: 18px;
-  margin-right: 7px;
-  flex-shrink: 0;
-}
-.registration-actions .back-button:not(.is-disabled):hover {
-  color: var(--app-primary);
-  background: var(--app-tint);
-  border-color: transparent;
-}
-.registration-actions .back-button.is-disabled {
-  opacity: 0.45;
-}
 .registration-actions .clear-button {
   --el-button-border-color: #cedbe6;
   --el-button-text-color: var(--app-secondary);
@@ -274,16 +245,6 @@ onMounted(load);
     min-width: 64px;
     padding: 10px 12px;
     font-size: 0.8125rem;
-  }
-  .registration-actions .back-button {
-    min-width: 58px;
-    padding-left: 2px;
-    padding-right: 6px;
-  }
-  .back-button svg {
-    width: 16px;
-    height: 16px;
-    margin-right: 5px;
   }
   .registration-actions .registration-submit {
     min-width: 80px;

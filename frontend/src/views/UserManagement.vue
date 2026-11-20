@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import ManagementSearchCard from '../components/ManagementSearchCard.vue';
 import DetailPageActions from '../components/DetailPageActions.vue';
+import BackButton from '../components/BackButton.vue';
 import TableHorizontalScroll from '../components/TableHorizontalScroll.vue';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
@@ -277,8 +278,8 @@ onMounted(load);
   <template v-else>
     <DetailPageActions
       ><el-button type="primary" @click="open()">ユーザー追加</el-button
-      ><el-button @click="router.push('/home')">ホームに戻る</el-button></DetailPageActions
-    >
+      ><BackButton label="ホームに戻る" @click="router.push('/home')"
+    /></DetailPageActions>
     <ManagementSearchCard layout="users">
       <el-form class="user-search management-search-fields" label-position="top" @submit.prevent="submitSearch"
         ><el-form-item label="ユーザーID・氏名・メール" for="user-keyword"

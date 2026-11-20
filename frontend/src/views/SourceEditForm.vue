@@ -6,6 +6,8 @@ import { api, errorMessage, user, canImportData } from '../api/http';
 import { useUnsavedChanges } from '../composables/unsavedChanges';
 import { multiplyAmounts } from '../decimalAmount';
 import { businessToday } from '../deadlineStatus';
+import DetailPageActions from '../components/DetailPageActions.vue';
+import BackButton from '../components/BackButton.vue';
 const route = useRoute(),
   router = useRouter(),
   kind = route.path.startsWith('/monitor/') ? 'deadline' : String(route.params.kind),
@@ -179,9 +181,9 @@ onMounted(load);
         ></el-form>
       </div></section
   ></template>
+  <DetailPageActions><BackButton :disabled="busy" @click="router.push(target)" /></DetailPageActions>
   <div class="actions source-edit-actions">
-    <el-button :disabled="busy" @click="router.push(target)">戻る</el-button
-    ><el-button v-if="meta" :disabled="busy || !dirty" @click="reset">変更を取り消す</el-button
+    <el-button v-if="meta" :disabled="busy || !dirty" @click="reset">変更を取り消す</el-button
     ><el-button
       v-if="canWrite && meta"
       type="primary"
