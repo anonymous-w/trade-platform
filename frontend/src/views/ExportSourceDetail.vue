@@ -1,4 +1,4 @@
 <script setup lang="ts">
-import BusinessRecordDetail from './BusinessRecordDetail.vue'
+import BusinessRecordDetail from './BusinessRecordDetail.vue';
 </script>
-<template><BusinessRecordDetail source-kind="source"/></template>
+<template><BusinessRecordDetail source-kind="source" /></template>

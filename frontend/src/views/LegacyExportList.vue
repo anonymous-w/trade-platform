@@ -1,4 +1,4 @@
 <script setup lang="ts">
-import ExportRecords from '../components/ExportRecords.vue'
+import ExportRecords from '../components/ExportRecords.vue';
 </script>
-<template><ExportRecords/></template>
+<template><ExportRecords /></template>

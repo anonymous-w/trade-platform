@@ -1,4 +1,4 @@
 <script setup lang="ts">
-import WorkbookSourceImportPanel from './WorkbookSourceImportPanel.vue'
+import WorkbookSourceImportPanel from './WorkbookSourceImportPanel.vue';
 </script>
-<template><WorkbookSourceImportPanel kind="packing"/></template>
+<template><WorkbookSourceImportPanel kind="packing" /></template>

@@ -1,4 +1,4 @@
-import type {App} from 'vue'
+import type { App } from 'vue';
 import {
   ElAlert,
   ElAside,
@@ -38,11 +38,11 @@ import {
   ElLoading,
   ElMessage,
   ElMessageBox
-} from 'element-plus'
+} from 'element-plus';
 
 // Register the UI components used by this application, leaving unused widgets out of the bundle.
-export function installUi(app:App){
-  for(const component of [
+export function installUi(app: App) {
+  for (const component of [
     ElAlert,
     ElAside,
     ElBadge,
@@ -78,6 +78,7 @@ export function installUi(app:App){
     ElTableColumn,
     ElTabs,
     ElTag
-  ])app.component(component.name!,component)
-  app.use(ElLoading).use(ElMessage).use(ElMessageBox)
+  ])
+    app.component(component.name!, component);
+  app.use(ElLoading).use(ElMessage).use(ElMessageBox);
 }
