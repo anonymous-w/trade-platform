@@ -25,11 +25,13 @@ export async function api<T=any>(path:string,opts:RequestInit={},retried=false):
   const unsafe=!['GET','HEAD','OPTIONS'].includes((opts.method||'GET').toUpperCase())
   if(unsafe){if(!csrfToken)await refreshCsrf();headers.set('X-XSRF-TOKEN',csrfToken)}
   const res=await request('/api'+path,{...opts,headers})
-  if(unsafe&&!path.startsWith('/auth/')&&!path.startsWith('/notifications'))window.dispatchEvent(new Event('business-operation-complete'))
+  const businessChange=unsafe&&!path.startsWith('/auth/')&&!path.startsWith('/notifications')
   if(!res.ok){
     let info:any={};try{info=await res.json()}catch{}
     // Only retry a request rejected by the CSRF filter before reaching a controller.
     if(unsafe&&res.status===403&&info.code==='CSRF_INVALID'&&!retried){await refreshCsrf();return api<T>(path,opts,true)}
+    // A failed import may record a failure notification, but no business list changed.
+    if(businessChange&&res.status!==401)window.dispatchEvent(new Event('business-operation-failed'))
     if(res.status===401&&path!=='/auth/login'){
       user.value=null;csrfToken=''
       if(path!=='/auth/me')window.dispatchEvent(new Event('session-expired'))
@@ -37,6 +39,8 @@ export async function api<T=any>(path:string,opts:RequestInit={},retried=false):
     const fallback=res.status===401?'再度ログインしてください。':res.status===403?'この操作を行う権限がありません。':res.status===502||res.status===503?'バックエンドが起動中、または接続できません。':`リクエストに失敗しました (${res.status})`
     throw new ApiError(info.error||info.message||fallback,res.status)
   }
+  // Only a successful change makes cached business lists stale; a rejected request changed nothing.
+  if(businessChange)window.dispatchEvent(new Event('business-operation-complete'))
   if(res.status===204)return undefined as T
   return (res.headers.get('content-type')?.includes('application/json')?await res.json():await res.blob()) as T
 }

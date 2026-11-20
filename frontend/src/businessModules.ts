@@ -9,7 +9,7 @@ export const businessModules = [
 const pageLoaders:Record<string,()=>Promise<unknown>>={
   '/exports':()=>import('./views/ExportList.vue'),
   '/import':()=>import('./views/ImportView.vue'),
-  '/registration':()=>import('./views/RegistrationForm.vue'),
+  '/registration':()=>import('./views/RegistrationView.vue'),
   '/monitor':()=>import('./views/MonitorView.vue')
 }
 const preloaded=new Set<string>()

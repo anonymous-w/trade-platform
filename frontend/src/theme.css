@@ -211,3 +211,6 @@ a,button{-webkit-tap-highlight-color:transparent}
 .management-history .el-collapse-item__header{padding:0 16px;font-weight:600;color:var(--app-brand)}
 .management-history .el-collapse-item__content{padding:16px}
 
+
+/* Auto-growing text areas in registration/edit grids start at the same 40px height as single-line inputs. */
+.business-form-grid .el-textarea__inner{min-height:40px!important;padding-top:7px;padding-bottom:7px;resize:none}

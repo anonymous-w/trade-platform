@@ -54,8 +54,8 @@ async function remove(item?:Notice){
 function visible(){if(!document.hidden)void poll()}
 function date(value:string){return new Date(value).toLocaleString('ja-JP',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})}
 watch(opened,value=>{if(value&&!saving.value)void refresh()})
-onMounted(()=>{void poll();timer=setInterval(poll,30000);document.addEventListener('visibilitychange',visible);window.addEventListener('business-operation-complete',poll)})
-onBeforeUnmount(()=>{disposed=true;clearInterval(timer);document.removeEventListener('visibilitychange',visible);window.removeEventListener('business-operation-complete',poll)})
+onMounted(()=>{void poll();timer=setInterval(poll,30000);document.addEventListener('visibilitychange',visible);window.addEventListener('business-operation-complete',poll);window.addEventListener('business-operation-failed',poll)})
+onBeforeUnmount(()=>{disposed=true;clearInterval(timer);document.removeEventListener('visibilitychange',visible);window.removeEventListener('business-operation-complete',poll);window.removeEventListener('business-operation-failed',poll)})
 </script>
 <template>
   <el-popover v-model:visible="opened" trigger="click" placement="bottom-end" :width="380" popper-class="notification-popover">
