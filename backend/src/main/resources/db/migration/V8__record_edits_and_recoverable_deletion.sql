@@ -1,0 +1,55 @@
+-- Additive: original imported data/file bytes are immutable; edits are separate overrides.
+ALTER TABLE t_packing_source_row ADD COLUMN overrides JSONB NOT NULL DEFAULT '{}' CHECK(jsonb_typeof(overrides)='object'), ADD COLUMN version BIGINT NOT NULL DEFAULT 1 CHECK(version>0), ADD COLUMN deleted_at TIMESTAMPTZ, ADD COLUMN deleted_by VARCHAR(50) REFERENCES m_user(user_id), ADD COLUMN updated_at TIMESTAMPTZ, ADD COLUMN updated_by VARCHAR(50) REFERENCES m_user(user_id);
+ALTER TABLE t_invoice_source_row ADD COLUMN overrides JSONB NOT NULL DEFAULT '{}' CHECK(jsonb_typeof(overrides)='object'), ADD COLUMN version BIGINT NOT NULL DEFAULT 1 CHECK(version>0), ADD COLUMN deleted_at TIMESTAMPTZ, ADD COLUMN deleted_by VARCHAR(50) REFERENCES m_user(user_id), ADD COLUMN updated_at TIMESTAMPTZ, ADD COLUMN updated_by VARCHAR(50) REFERENCES m_user(user_id);
+ALTER TABLE t_export_registration ADD COLUMN deleted_at TIMESTAMPTZ, ADD COLUMN deleted_by VARCHAR(50) REFERENCES m_user(user_id);
+CREATE TABLE t_business_record_audit (
+ audit_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ record_kind TEXT NOT NULL CHECK(record_kind IN ('source','invoice-source','registration')), record_id BIGINT NOT NULL CHECK(record_id>0),
+ packing_source_id BIGINT REFERENCES t_packing_source_row(source_id), invoice_source_id BIGINT REFERENCES t_invoice_source_row(source_id), registration_id BIGINT REFERENCES t_export_registration(registration_id),
+ action TEXT NOT NULL CHECK(action IN ('UPDATE','DELETE','RESTORE')), record_version BIGINT NOT NULL,
+ before_values JSONB NOT NULL, after_values JSONB NOT NULL, changed_by VARCHAR(50) NOT NULL REFERENCES m_user(user_id), changed_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ CHECK((record_kind='source' AND packing_source_id=record_id AND invoice_source_id IS NULL AND registration_id IS NULL) OR (record_kind='invoice-source' AND invoice_source_id=record_id AND packing_source_id IS NULL AND registration_id IS NULL) OR (record_kind='registration' AND registration_id=record_id AND packing_source_id IS NULL AND invoice_source_id IS NULL)),
+ CHECK(num_nonnulls(packing_source_id,invoice_source_id,registration_id)=1), UNIQUE(record_kind,record_id,record_version)
+);
+CREATE INDEX ix_business_audit_record ON t_business_record_audit(record_kind,record_id,audit_id);
+CREATE VIEW v_packing_source_row AS SELECT r.source_id,
+ r.batch_id,
+ r.source_row,
+ CASE WHEN overrides ? 'contractNo' THEN (overrides->>'contractNo') ELSE r.contract_no END AS contract_no,
+ CASE WHEN overrides ? 'equipmentName' THEN (overrides->>'equipmentName') ELSE r.equipment_name END AS equipment_name,
+ CASE WHEN overrides ? 'modelNo' THEN (overrides->>'modelNo') ELSE r.model_no END AS model_no,
+ CASE WHEN overrides ? 'partName' THEN (overrides->>'partName') ELSE r.part_name END AS part_name,
+ r.needs_review,
+ r.data AS original_data,
+ r.data || r.overrides AS data,
+ r.overrides,
+ r.version,
+ r.deleted_at,
+ r.deleted_by,
+ r.updated_at,
+ r.updated_by FROM t_packing_source_row r;
+CREATE VIEW v_invoice_source_row AS SELECT r.source_id,
+ r.batch_id,
+ r.source_row,
+ CASE WHEN overrides ? 'contractNo' THEN (overrides->>'contractNo') ELSE r.contract_no END AS contract_no,
+ CASE WHEN overrides ? 'sequenceNo' THEN (overrides->>'sequenceNo') ELSE r.sequence_no END AS sequence_no,
+ CASE WHEN overrides ? 'goods' THEN (overrides->>'goods') ELSE r.goods END AS goods,
+ CASE WHEN overrides ? 'modelNo' THEN (overrides->>'modelNo') ELSE r.model_no END AS model_no,
+ CASE WHEN overrides ? 'maker' THEN (overrides->>'maker') ELSE r.maker END AS maker,
+ CASE WHEN overrides ? 'manufacturingDate' THEN (overrides->>'manufacturingDate') ELSE r.manufacturing_date END AS manufacturing_date,
+ CASE WHEN overrides ? 'quantity' THEN (overrides->>'quantity')::numeric ELSE r.quantity END AS quantity,
+ CASE WHEN overrides ? 'quantityUnit' THEN (overrides->>'quantityUnit') ELSE r.quantity_unit END AS quantity_unit,
+ CASE WHEN overrides ? 'unitPrice' THEN (overrides->>'unitPrice')::numeric ELSE r.unit_price END AS unit_price,
+ CASE WHEN overrides ? 'total' THEN (overrides->>'total')::numeric ELSE r.line_amount END AS line_amount,
+ CASE WHEN overrides ? 'contractTotal' THEN (overrides->>'contractTotal')::numeric ELSE r.contract_total END AS contract_total,
+ CASE WHEN overrides ? 'contractParty' THEN (overrides->>'contractParty') ELSE r.contract_party END AS contract_party,
+ CASE WHEN overrides ? 'currencyCode' THEN (overrides->>'currencyCode') ELSE r.currency_code END AS currency_code,
+ r.needs_review,
+ r.data AS original_data,
+ r.data || r.overrides AS data,
+ r.overrides,
+ r.version,
+ r.deleted_at,
+ r.deleted_by,
+ r.updated_at,
+ r.updated_by FROM t_invoice_source_row r;

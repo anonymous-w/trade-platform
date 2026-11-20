@@ -1,0 +1,31 @@
+# Dedicated disposable validation stack. Never references the lab database, volumes or images.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: trade_workbook_test
+      POSTGRES_USER: trade_user
+      POSTGRES_PASSWORD: ${WORKBOOK_DB_PASSWORD:?Generate test credentials first}
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U trade_user -d trade_workbook_test']
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  backend:
+    image: trade-platform-backend:three-workbook-qa
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/trade_workbook_test
+      DB_USER: trade_user
+      DB_PASSWORD: ${WORKBOOK_DB_PASSWORD}
+      ADMIN_USER: qa_admin
+      ADMIN_PASSWORD: ${WORKBOOK_ADMIN_PASSWORD:?Generate test credentials first}
+      DEMO_DATA_ENABLED: 'false'
+      COOKIE_SECURE: 'false'
+    ports: ['127.0.0.1:8199:8080']
+    depends_on:
+      db: {condition: service_healthy}
+  frontend:
+    image: trade-platform-frontend:three-workbook-qa
+    ports: ['127.0.0.1:8188:80']
+    depends_on: [backend]

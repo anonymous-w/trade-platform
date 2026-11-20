@@ -1,0 +1,19 @@
+// Read-only real UI checks for the Excel evidence card; no business mutation.
+import {createRequire} from 'node:module'
+import {readFileSync,writeFileSync} from 'node:fs'
+import {resolve,dirname} from 'node:path'
+import {fileURLToPath} from 'node:url'
+const root=resolve(dirname(fileURLToPath(import.meta.url)),'../..'),require=createRequire(resolve(root,'frontend/package.json')),{chromium,expect}=require('@playwright/test'),isPublic=process.argv.includes('--public'),base=isPublic?'https://graduates-sara-integral-expo.trycloudflare.com':'http://127.0.0.1:8188'
+const env=Object.fromEntries(readFileSync(resolve(root,isPublic?'.env.lab':'tests/integration/.env.workbooks'),'utf8').trim().split(/\r?\n/).filter(s=>s&&!s.startsWith('#')).map(s=>{const i=s.indexOf('=');return [s.slice(0,i),s.slice(i+1)]})),password=isPublic?env.ADMIN_PASSWORD:env.WORKBOOK_ADMIN_PASSWORD,out=readFileSync(resolve(root,'backups/current-excel-source-card.txt'),'utf8').replace(/^\uFEFF/,'').trim(),browser=await chromium.launch({headless:true}),page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[],checked=[]
+page.on('pageerror',e=>errors.push(e.message));await page.route('**/api/**',r=>{const p=new URL(r.request().url()).pathname;return !p.startsWith('/api/auth/')&&!['GET','HEAD'].includes(r.request().method())?r.abort('blockedbyclient'):r.continue()})
+try{
+ await page.goto(base+'/login');await page.getByLabel('ユーザーID',{exact:true}).fill(isPublic?env.ADMIN_USER:'qa_admin');await page.getByLabel('パスワード',{exact:true}).fill(password);await page.getByRole('button',{name:'ログイン',exact:true}).click();await expect(page).toHaveURL(/\/home$/)
+ for(const view of ['packing','invoice']){
+  const res=await page.request.get(base+'/api/business-exports?'+new URLSearchParams({type:view,source:view,size:'1'})),row=(await res.json()).rows[0];expect(row).toBeTruthy()
+  for(const width of [1440,768,390,320]){
+   await page.setViewportSize({width,height:1000});await page.goto(base+`/exports/results/${row.kind}/${row.record_id}`);const card=page.locator('.raw-source-evidence'),toggle=card.getByRole('button',{name:'Excel原資料',exact:true});await expect(toggle).toBeVisible();await expect(card.locator('.source-card-body')).not.toBeVisible();await expect(card).not.toContainText('元セル・保存済み数式結果・結合範囲');const boxes=await page.evaluate(()=>{const a=document.querySelector('.detail-provenance').getBoundingClientRect(),b=document.querySelector('.raw-source-evidence').getBoundingClientRect();return {left:Math.abs(a.left-b.left),width:Math.abs(a.width-b.width),ordered:a.bottom<=b.top,overflow:document.documentElement.scrollWidth>innerWidth}});expect(boxes).toEqual({left:0,width:0,ordered:true,overflow:false})
+   await toggle.scrollIntoViewIfNeeded();await card.screenshot({path:resolve(out,`${isPublic?'public':'qa'}-${view}-${width}-closed.png`)});await toggle.focus();await page.keyboard.press('Enter');await expect(card.locator('.source-card-body')).toBeVisible();await expect(card.getByRole('columnheader',{name:'Excelの値',exact:true})).toBeVisible();await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await card.screenshot({path:resolve(out,`${isPublic?'public':'qa'}-${view}-${width}-open.png`)});await toggle.press('Enter');await expect(card.locator('.source-card-body')).not.toBeVisible();checked.push({view,width,aligned:true,defaultCollapsed:true,keyboardToggle:true,noPageOverflow:true})
+  }
+ }
+ expect(errors).toEqual([]);writeFileSync(resolve(out,(isPublic?'public':'qa')+'-verification.json'),JSON.stringify({checked,errors},null,2));console.log('PASS: '+(isPublic?'public':'QA')+' Packing/Invoice Excel evidence cards; alignment, order, keyboard, 1440/768/390/320 widths; read-only')
+}catch(e){await page.screenshot({path:resolve(out,(isPublic?'public':'qa')+'-failure.png')});console.error(e.message.replaceAll(password,'[redacted]'));process.exitCode=1}finally{await browser.close()}

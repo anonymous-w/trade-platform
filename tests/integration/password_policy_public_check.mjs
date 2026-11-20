@@ -1,0 +1,16 @@
+// Public read-only verification: existing login remains valid; no password/identity is submitted.
+import {createRequire} from 'node:module'
+import {readFileSync,writeFileSync} from 'node:fs'
+import {resolve,dirname} from 'node:path'
+import {fileURLToPath} from 'node:url'
+const root=resolve(dirname(fileURLToPath(import.meta.url)),'../..'),require=createRequire(resolve(root,'frontend/package.json')),{chromium,expect}=require('@playwright/test'),base='https://graduates-sara-integral-expo.trycloudflare.com'
+const env=Object.fromEntries(readFileSync(resolve(root,'.env.lab'),'utf8').trim().split(/\r?\n/).filter(s=>s&&!s.startsWith('#')).map(s=>{const i=s.indexOf('=');return [s.slice(0,i),s.slice(i+1)]})),out=readFileSync(resolve(root,'backups/current-password-policy.txt'),'utf8').replace(/^\uFEFF/,'').trim()
+const browser=await chromium.launch({headless:true}),page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[],writes=[]
+page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{const path=new URL(r.url()).pathname;if(path.startsWith('/api/')&&!path.startsWith('/api/auth/')&&!['GET','HEAD'].includes(r.method()))writes.push(path)})
+await page.route('**/api/admin/users**',r=>['GET','HEAD'].includes(r.request().method())?r.continue():r.abort('blockedbyclient'))
+try{
+ await page.goto(base+'/login');await page.getByLabel('ユーザーID',{exact:true}).fill(env.ADMIN_USER);await page.getByLabel('パスワード',{exact:true}).fill(env.ADMIN_PASSWORD);await page.getByRole('button',{name:'ログイン',exact:true}).click();await expect(page).toHaveURL(/\/home$/)
+ await page.goto(base+'/admin/users');await page.getByRole('button',{name:'ユーザー追加',exact:true}).click();let dialog=page.getByRole('dialog',{name:'ユーザー追加',exact:true});let input=dialog.getByLabel('初期パスワード',{exact:true});await expect(input).toHaveAttribute('placeholder','8文字以上（英字・数字・記号）');await expect(input).not.toHaveAttribute('maxlength','72');await expect(input).toHaveValue('');await dialog.screenshot({path:resolve(out,'public-create-password-rule.png')});await dialog.getByRole('button',{name:'キャンセル',exact:true}).click()
+ await page.getByLabel('ユーザーID・氏名・メール',{exact:true}).fill(env.ADMIN_USER);await page.getByRole('button',{name:'検索',exact:true}).click();await expect(page.locator('.user-row-actions')).toHaveCount(1);await page.locator('.user-row-actions').getByRole('button',{name:'パスワード再設定',exact:true}).click();dialog=page.getByRole('dialog',{name:'パスワード再設定',exact:true});input=dialog.getByLabel('新しいパスワード',{exact:true});await expect(input).toHaveAttribute('placeholder','8文字以上（英字・数字・記号）');await expect(input).toHaveValue('');await dialog.getByRole('button',{name:'キャンセル',exact:true}).click()
+ await page.getByRole('button',{name:'ログアウト',exact:true}).click();await expect(page).toHaveURL(/\/login$/);expect(errors).toEqual([]);expect(writes).toEqual([]);writeFileSync(resolve(out,'public-verification.json'),JSON.stringify({oldLoginWorks:true,createAndResetPlaceholder:'8文字以上（英字・数字・記号）',noSilentTruncation:true,errors,writes,logout:true},null,2));console.log('PASS: old public password login, new creation/reset rule labels; no account or password changes')
+}catch(e){await page.screenshot({path:resolve(out,'public-failure.png')});console.error(e.message.replaceAll(env.ADMIN_PASSWORD,'[redacted]'));process.exitCode=1}finally{await browser.close()}

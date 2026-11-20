@@ -1,0 +1,31 @@
+# Disposable integration stack. No application volumes or real business data.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: trade_feature_test
+      POSTGRES_USER: trade_user
+      POSTGRES_PASSWORD: ${QA_DB_PASSWORD:?Set test-only credentials}
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U trade_user -d trade_feature_test"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  backend:
+    image: trade-platform-backend:lab
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/trade_feature_test
+      DB_USER: trade_user
+      DB_PASSWORD: ${QA_DB_PASSWORD}
+      ADMIN_USER: qa_admin
+      ADMIN_PASSWORD: ${QA_ADMIN_PASSWORD:?Set test-only credentials}
+      DEMO_DATA_ENABLED: 'false'
+      COOKIE_SECURE: 'false'
+    ports: ['127.0.0.1:8099:8080']
+    depends_on:
+      db: {condition: service_healthy}
+  frontend:
+    image: trade-platform-frontend:lab
+    ports: ['127.0.0.1:8100:80']
+    depends_on: [backend]

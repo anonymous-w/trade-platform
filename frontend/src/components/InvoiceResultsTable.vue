@@ -1,0 +1,43 @@
+<script setup lang="ts">
+import {inject} from 'vue'
+import {outputSelectionKey} from '../searchOutput'
+const outputSelection=inject(outputSelectionKey,undefined)
+
+import {computed,onMounted,onBeforeUnmount,ref} from 'vue'
+import {displayValue,formatAmount} from '../api/display'
+import {currencyLabel,unitLabel} from '../exportResultFields'
+const props=defineProps<{rows:any[];busy:boolean;offset?:number}>()
+defineEmits<{detail:[row:any]}>()
+const pinContract=ref(false)
+let screen:MediaQueryList|undefined
+function updatePin(){pinContract.value=screen?.matches||false}
+onMounted(()=>{screen=window.matchMedia('(min-width:960px)');updatePin();screen.addEventListener('change',updatePin)})
+onBeforeUnmount(()=>screen?.removeEventListener('change',updatePin))
+const currencies=computed(()=>[...new Set(props.rows.map(r=>r.currency_code||''))])
+const currencyCaption=computed(()=>currencies.value.length===1&&currencies.value[0]?'（'+currencyLabel(currencies.value[0])+'）':'（原通貨）')
+</script>
+<template>
+  <el-table :ref="outputSelection?.setTable" @row-click="outputSelection?.onRowClick" :row-class-name="outputSelection?.rowClass" @select="outputSelection?.onSelect" @select-all="outputSelection?.onSelectAll" class="invoice-results" :data="rows" v-loading="busy" element-loading-text="読み込み中…" element-loading-background="rgba(255,255,255,.82)" border stripe scrollbar-always-on :scrollbar-tabindex="0" :max-height="560" empty-text="該当するデータがありません" :row-key="(r:any)=>`${r.kind}:${r.record_id}`">
+    <el-table-column v-if="outputSelection" type="selection" width="46" fixed="left"/>
+    <el-table-column label="No." width="64" align="center" :fixed="pinContract?'left':false"><template #default="s">{{(offset||0)+s.$index+1}}</template></el-table-column>
+    <el-table-column label="契約番号" min-width="125" :fixed="pinContract?'left':false" show-overflow-tooltip><template #default="s"><span class="contract-value">{{displayValue(s.row.contract_no)}}</span></template></el-table-column>
+    <el-table-column label="商品名" min-width="190" show-overflow-tooltip><template #default="s">{{displayValue(s.row.equipment_name)}}</template></el-table-column>
+    <el-table-column label="型番" min-width="155" show-overflow-tooltip><template #default="s">{{displayValue(s.row.model_no)}}</template></el-table-column>
+    <el-table-column label="メーカー" min-width="190" show-overflow-tooltip><template #default="s">{{displayValue(s.row.manufacturer)}}</template></el-table-column>
+    <el-table-column label="製造年月" min-width="120"><template #default="s">{{displayValue(s.row.manufacturing_date)}}</template></el-table-column>
+    <el-table-column label="数量" min-width="100" align="right"><template #default="s">{{displayValue(s.row.quantity)}}<span v-if="s.row.quantity!=null&&s.row.quantity_unit">{{' '+unitLabel(s.row.quantity_unit)}}</span></template></el-table-column>
+    <el-table-column v-for="c in [{key:'unit_price',label:'単価'},{key:'line_amount',label:'明細金額'}]" :key="c.key" :label="c.label+currencyCaption" min-width="140" align="right"><template #default="s">{{formatAmount(s.row[c.key])}}<span v-if="s.row[c.key]!=null&&s.row.currency_code&&currencies.length!==1">{{' '+currencyLabel(s.row.currency_code)}}</span></template></el-table-column>
+    <el-table-column label="契約総額" min-width="150" align="right"><template #default="s">{{formatAmount(s.row.contract_total)}}</template></el-table-column>
+    <el-table-column label="契約先" min-width="220" show-overflow-tooltip><template #default="s">{{displayValue(s.row.contract_party)}}</template></el-table-column>
+    <el-table-column label="操作" width="72" fixed="right" align="center"><template #default="s"><el-button size="small" @click="$emit('detail',s.row)">詳細</el-button></template></el-table-column>
+  </el-table>
+</template>
+
+<style scoped>
+.invoice-results{font-size:clamp(.8125rem,.78rem + .08vw,.875rem);font-family:var(--app-font)}
+.invoice-results :deep(.el-table__cell){padding:7px 0}.invoice-results :deep(.cell){padding:0 8px;line-height:1.5}
+.invoice-results :deep(th .cell){white-space:normal;word-break:keep-all;line-height:1.5}
+.invoice-results :deep(td.el-table__cell){border-right-color:transparent}
+.invoice-results :deep(td.is-right .cell){white-space:nowrap;font-variant-numeric:tabular-nums}
+.contract-value{font-weight:600;font-variant-numeric:tabular-nums}
+</style>

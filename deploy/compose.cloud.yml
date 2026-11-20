@@ -1,0 +1,66 @@
+# Standalone cloud stack. Do not combine with the local compose/override files.
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    mem_limit: 1g
+    environment:
+      POSTGRES_DB: trade_platform
+      POSTGRES_USER: trade_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env.cloud}
+    volumes:
+      - cloud_database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trade_user -d trade_platform"]
+      interval: 5s
+      timeout: 3s
+      retries: 25
+    networks: [appnet]
+  backend:
+    build: ../backend
+    image: trade-platform-backend:cloud
+    restart: unless-stopped
+    mem_limit: 1536m
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/trade_platform
+      DB_USER: trade_user
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env.cloud}
+      ADMIN_USER: ${ADMIN_USER:-review_admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env.cloud}
+      DEMO_DATA_ENABLED: ${DEMO_DATA_ENABLED:-false}
+      DOCUMENT_STORAGE: /data/documents
+      COOKIE_SECURE: 'true'
+    volumes:
+      - cloud_documents:/data/documents
+    depends_on:
+      db: {condition: service_healthy}
+    networks: [appnet]
+  frontend:
+    build: ../frontend
+    image: trade-platform-frontend:cloud
+    restart: unless-stopped
+    mem_limit: 256m
+    depends_on: [backend]
+    networks: [appnet]
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    mem_limit: 256m
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?Set a public DNS hostname in .env.cloud}
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - cloud_tls:/data
+      - cloud_caddy_config:/config
+    depends_on: [frontend]
+    networks: [appnet]
+volumes:
+  cloud_database:
+  cloud_documents:
+  cloud_tls:
+  cloud_caddy_config:
+networks:
+  appnet:

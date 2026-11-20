@@ -1,0 +1,49 @@
+# Standalone Windows/lab stack. Never merge with the development override.
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: trade_platform
+      POSTGRES_USER: trade_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Initialize the lab environment first}
+    volumes:
+      - lab_database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trade_user -d trade_platform"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+  backend:
+    build: ../backend
+    image: trade-platform-backend:lab
+    restart: unless-stopped
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/trade_platform
+      DB_USER: trade_user
+      DB_PASSWORD: ${DB_PASSWORD}
+      ADMIN_USER: ${ADMIN_USER}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      DEMO_DATA_ENABLED: 'false'
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      DOCUMENT_STORAGE: /data/documents
+    volumes:
+      - lab_documents:/data/documents
+    depends_on:
+      db: {condition: service_healthy}
+  frontend:
+    build: ../frontend
+    image: trade-platform-frontend:lab
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:${WEB_PORT:-8088}:80'
+    depends_on: [backend]
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: [public]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --protocol http2 --url http://frontend:80
+    depends_on: [frontend]
+volumes:
+  lab_database:
+  lab_documents:

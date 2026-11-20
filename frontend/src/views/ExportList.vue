@@ -1,0 +1,132 @@
+<script setup lang="ts">
+import TableHorizontalScroll from '../components/TableHorizontalScroll.vue'
+import {computed,reactive,ref,watch} from 'vue'
+import {useRoute, useRouter} from 'vue-router'
+import {ElMessage} from 'element-plus'
+import {api, query, errorMessage} from '../api/http'
+import DeletedRecordsLink from '../components/DeletedRecordsLink.vue'
+import PackingResultsTable from '../components/PackingResultsTable.vue'
+import InvoiceResultsTable from '../components/InvoiceResultsTable.vue'
+import InvoiceResultSummary,{type InvoiceSummary} from '../components/InvoiceResultSummary.vue'
+import SearchOutput from '../components/SearchOutput.vue'
+import {packingOutput,invoiceOutput} from '../searchOutputFields'
+import {useCachedQuery} from '../composables/pageNavigation'
+const route=useRoute(),router=useRouter()
+const empty=()=>({contract:'',equipment:'',model:'',manufacturer:''})
+const readType=()=>route.query.type==='packing'||(route.query.type==null&&route.query.source==='packing')?'packing':'invoice'
+const form=reactive(empty()),type=ref(readType())
+const readSource=()=>route.query.source===readType()?String(route.query.source):undefined
+const readBatch=()=>readSource()&&typeof route.query.batch==='string'&&/^[1-9][0-9]*$/.test(route.query.batch)?route.query.batch:undefined
+const scopeSource=ref(readSource()),scopeBatch=ref(readBatch()),scopeLabel=computed(()=>scopeSource.value==='invoice'?'インボイス集計':'パッキングリスト集計')
+const rows=ref<any[]>([]),total=ref(0),page=ref(1),busy=ref(false),failure=ref('')
+const summaries=ref<InvoiceSummary[]>([])
+const applied=reactive({...form}),activeFilters=computed(()=>({...applied,manufacturer:type.value==='invoice'?applied.manufacturer:undefined}))
+let sequence=0,routeSequence=0,routePending=false
+async function load(){
+  const current=++sequence;busy.value=true;failure.value='';summaries.value=[]
+  try{const data=await api<any>('/business-exports?'+query({...activeFilters.value,type:type.value,page:page.value-1,size:20,source:scopeSource.value,batch:scopeBatch.value}));if(current===sequence){rows.value=data.rows;total.value=data.total;summaries.value=data.summaries||[]}}
+  catch(e){if(current===sequence){rows.value=[];total.value=0;summaries.value=[];failure.value=errorMessage(e);ElMessage.error(failure.value)}}
+  finally{if(current===sequence)busy.value=false}
+}
+function search(){Object.assign(applied,form);page.value=1;void load()}
+function scopeQuery(){return {...route.query,type:type.value,source:scopeSource.value,batch:scopeBatch.value}}
+function clearScope(){scopeSource.value=undefined;scopeBatch.value=undefined;page.value=1;void router.replace({path:route.path,query:scopeQuery()});void load()}
+function clear(){Object.assign(form,empty());const had=!!scopeSource.value;scopeSource.value=undefined;scopeBatch.value=undefined;if(had)void router.replace({path:route.path,query:scopeQuery()});search()}
+function switchType(){
+  if(route.path!=='/exports'||(readType()===type.value&&!routePending))return
+  if(scopeSource.value&&scopeSource.value!==type.value){scopeSource.value=undefined;scopeBatch.value=undefined}
+  page.value=1;rows.value=[];total.value=0
+  const current=++routeSequence;routePending=true
+  void router.replace({path:route.path,query:scopeQuery()}).finally(()=>{if(current===routeSequence)routePending=false})
+  void load()
+}
+watch(()=>[route.path,route.query.type,route.query.source,route.query.batch],()=>{if(route.path!=='/exports')return;const next=readType(),source=readSource(),batch=readBatch();if(next!==type.value||source!==scopeSource.value||batch!==scopeBatch.value){type.value=next;scopeSource.value=source;scopeBatch.value=batch;page.value=1;rows.value=[];total.value=0;void load()}})
+function detail(row:any){void router.push('/exports/results/'+row.kind+'/'+row.record_id)}
+useCachedQuery(load)
+</script>
+<template>
+  <DeletedRecordsLink scope="exports"/>
+  <section class="panel export-search"><header class="panel-heading"><h2>検索条件</h2></header><div class="panel-body">
+    <el-form label-position="top" @submit.prevent="search">
+      <div class="export-search-grid">
+        <el-form-item label="契約番号" for="export-contract"><el-input id="export-contract" v-model="form.contract" maxlength="200" placeholder="契約番号（部分一致）" clearable/></el-form-item>
+        <el-form-item label="設備名称" for="export-equipment"><el-input id="export-equipment" v-model="form.equipment" maxlength="200" placeholder="設備名称（部分一致）" clearable/></el-form-item>
+        <el-form-item label="型番" for="export-model"><el-input id="export-model" v-model="form.model" maxlength="200" placeholder="型番（部分一致）" clearable/></el-form-item>
+        <el-form-item label="メーカー" for="export-manufacturer"><el-input id="export-manufacturer" v-model="form.manufacturer" :disabled="type==='packing'" maxlength="200" placeholder="メーカー（部分一致）" clearable/></el-form-item>
+      </div>
+      <div class="actions search-actions"><el-button native-type="button" @click="clear">クリア</el-button><el-button type="primary" native-type="submit" :loading="busy">検索</el-button></div>
+    </el-form>
+  </div></section>
+  <section class="panel result-panel"><div class="panel-body"><div v-if="scopeSource" class="batch-scope"><el-tag closable @close="clearScope">{{scopeLabel}}{{scopeBatch?' · 取込管理番号：'+scopeBatch:''}}</el-tag><span>{{rows[0]?.source_file_name}}</span></div>
+    <div class="result-toolbar"><el-tabs v-model="type" class="result-view-tabs" aria-label="帳票の種類" @tab-change="switchType"><el-tab-pane label="インボイス" name="invoice"/><el-tab-pane label="パッキングリスト" name="packing"/></el-tabs><span class="result-count" aria-live="polite"><span v-if="busy" class="result-loading">読込中<span aria-hidden="true">…</span></span><template v-else><strong>{{total}}</strong> 行</template></span></div>
+    <el-alert v-if="failure" :title="failure" type="error" :closable="false" show-icon/>
+    <SearchOutput :rows="rows" :total="total" endpoint="/business-exports" :filters="{...activeFilters,type,source:scopeSource,batch:scopeBatch}" :id="row=>`${row.kind}:${row.record_id}`" :fields="type==='packing'?packingOutput:invoiceOutput" :title="type==='packing'?'パッキングリスト':'インボイス'" :loading="busy"><TableHorizontalScroll class="business-table-wrap">
+      <PackingResultsTable v-if="type==='packing'" :rows="rows" :busy="busy" :offset="(page-1)*20" @detail="detail"/>
+      <InvoiceResultsTable v-else :rows="rows" :busy="busy" :offset="(page-1)*20" @detail="detail"/>
+    </TableHorizontalScroll>
+    </SearchOutput><div class="result-footer">
+      <div class="business-pagination"><el-pagination :pager-count="5" v-model:current-page="page" :page-size="20" :total="total" layout="total,prev,pager,next" @current-change="load"/></div>
+    </div>
+    <InvoiceResultSummary v-if="type==='invoice'&&!busy" :rows="summaries"/>
+    <el-button v-if="failure" @click="load">再試行</el-button>
+  </div></section>
+</template>
+<style scoped>
+.export-search,.result-panel{
+  font-family:var(--app-font);
+  font-size:var(--text-sm);
+}
+.export-search .panel-heading{padding:12px 16px;background:var(--app-surface);border-bottom:1px solid var(--app-divider)}
+.export-search h2{margin:0;font-size:1rem;font-weight:600;line-height:1.5;color:var(--app-brand)}
+.export-search .panel-body,.result-panel .panel-body{padding:16px}
+.export-search-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px}
+.export-search-grid .el-form-item{min-width:0;margin-bottom:0}
+.export-search :deep(.el-form-item__label){font-family:inherit;font-size:.875rem;font-weight:600;line-height:1.5;height:auto;margin-bottom:6px;padding:0;color:var(--app-secondary)}
+.export-search :deep(.el-input__wrapper){border-radius:8px;min-height:40px;padding:0 10px;background:#fcfdff}
+.export-search :deep(.el-input__inner){font-family:inherit;font-size:.875rem}
+.export-search :deep(.el-input.is-disabled .el-input__wrapper){background:#edf0f4;box-shadow:0 0 0 1px #e1e5eb inset;cursor:not-allowed}
+.export-search :deep(.el-input.is-disabled .el-input__inner){color:#9aa4b3;-webkit-text-fill-color:#9aa4b3}
+.search-actions{justify-content:flex-end;margin-top:14px}
+.search-actions .el-button{min-width:80px;border-radius:6px;font-family:inherit;font-size:.875rem}
+.result-toolbar{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:16px;border-bottom:1px solid var(--app-border)}
+.result-count{flex-shrink:0;white-space:nowrap;color:var(--app-muted);font-size:.8125rem;font-variant-numeric:tabular-nums}
+.result-count strong{font-size:.9375rem;font-weight:600;color:var(--app-text);margin-right:4px}
+.result-view-tabs{min-width:0;flex:1}
+.result-view-tabs :deep(.el-tabs__header){margin:0}
+.result-view-tabs :deep(.el-tabs__nav-wrap::after){display:none}
+.result-view-tabs :deep(.el-tabs__active-bar){height:2px;background:var(--app-brand)}
+.result-view-tabs :deep(.el-tabs__nav){display:flex;width:max-content;gap:28px;float:none}
+.result-view-tabs :deep(.el-tabs__item){height:44px;padding:0!important;border:0;border-radius:0;background:transparent;color:var(--app-muted);font-family:inherit;font-size:.9375rem;font-weight:400;line-height:1.5;white-space:nowrap}
+.result-view-tabs :deep(.el-tabs__item:hover){color:var(--app-brand)}
+.result-view-tabs :deep(.el-tabs__item.is-active){color:var(--app-brand);font-weight:600}
+.business-table-wrap :deep(.el-table__header th){background:var(--app-tint);color:var(--app-brand);font-weight:600}
+.business-table-wrap :deep(.el-table__header tr:nth-child(2) th){background:#f5f8fb}
+.business-table-wrap :deep(.el-table__header .cell){word-break:normal;line-height:1.5}
+.result-footer{display:flex;justify-content:flex-end;align-items:flex-end;gap:12px;margin-top:14px}
+.result-footer .business-pagination{margin-top:0;flex-shrink:0}
+@media(min-width:1280px){.export-search-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:1100px){
+  .result-footer{flex-direction:column}
+}
+@media(max-width:640px){
+  .export-search-grid{grid-template-columns:1fr;gap:12px}
+  .export-search .panel-body,.result-panel .panel-body{padding:12px}
+  .result-toolbar{gap:10px;margin-bottom:12px}
+  .result-view-tabs :deep(.el-tabs__nav){gap:16px}
+  .result-view-tabs :deep(.el-tabs__item){height:40px;font-size:.8125rem}
+  .result-footer .business-pagination{max-width:100%;flex-shrink:1}
+}
+</style>
+
+<style scoped>
+.export-search .panel-heading{padding:14px 20px}.export-search .panel-body,.result-panel .panel-body{padding:20px}
+.export-search h2{font-size:var(--text-base);font-weight:600}.export-search-grid{gap:16px 20px}
+.export-search :deep(.el-form-item__label){font-size:var(--text-sm);font-weight:500;color:var(--app-secondary)}
+.search-actions{margin-top:18px;gap:10px}.search-actions .el-button{min-height:38px;border-radius:8px}
+.result-toolbar{gap:16px;margin-bottom:18px}.result-count{min-width:58px;text-align:right;color:var(--app-secondary)}
+.batch-scope{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-bottom:14px;font-size:var(--text-sm);overflow-wrap:anywhere}.batch-scope .el-tag{max-width:100%;height:auto;white-space:normal;padding:5px 8px}.result-loading{font-size:.8125rem;color:var(--app-primary)}
+.result-view-tabs :deep(.el-tabs__item){height:46px;font-size:.875rem;font-family:var(--app-font)}
+.business-table-wrap :deep(.el-table__header th){background:#f5f7fa;color:var(--app-secondary)}
+.business-table-wrap :deep(.el-table__header tr:nth-child(2) th){background:#fafbfc}
+@media(max-width:640px){.export-search .panel-heading{padding:12px 14px}.export-search .panel-body,.result-panel .panel-body{padding:14px}.result-view-tabs :deep(.el-tabs__item){font-size:.8125rem}.result-toolbar{gap:8px}.result-count{min-width:48px}.search-actions{margin-top:16px}}
+</style>
