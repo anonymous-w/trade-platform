@@ -1,4 +1,4 @@
-﻿param([ValidateSet('init','start','restore','public','local','stop','status')][string]$Action='status')
+﻿param([ValidateSet('init','start','restore','public','local','stop','status','backup')][string]$Action='status')
 $ErrorActionPreference='Stop'
 $Root=Split-Path -Parent $PSScriptRoot
 Set-Location $Root
@@ -151,5 +151,37 @@ try {
    Write-Host 'Stopped; database and attachments are preserved.'
   }
   'status' {Dc @('--profile','public','ps')}
+  'backup' {
+   # Daily backup: database (pg_dump custom format, verified with pg_restore -l) and the document volume.
+   # Default location is a sibling folder of the project on drive D; Docker's own data lives on drive C,
+   # so a backup survives the loss of either disk. Override with TRADE_BACKUP_DIR. Keeps the newest 14.
+   $BackupRoot=if($env:TRADE_BACKUP_DIR){$env:TRADE_BACKUP_DIR}else{Join-Path (Split-Path -Parent $Root) 'trade-platform-backups'}
+   New-Item -ItemType Directory -Force $BackupRoot | Out-Null
+   $log=Join-Path $BackupRoot 'backup.log'
+   function BackupLog($Text){ [System.IO.File]::AppendAllText($log,((Get-Date -Format 'yyyy-MM-dd HH:mm:ss')+' '+$Text+"`r`n"),$Utf8) }
+   try {
+    $id=DbId
+    if(-not $id){throw 'Database container is not running. Start Docker Desktop and 03-start.cmd first.'}
+    $stamp=Get-Date -Format 'yyyyMMdd-HHmmss'
+    $dir=Join-Path $BackupRoot $stamp
+    New-Item -ItemType Directory -Force $dir | Out-Null
+    InvokeDocker @('exec',$id,'pg_dump','-U','trade_user','-d','trade_platform','-Fc','-f','/tmp/daily-backup.dump')
+    try {
+     InvokeDocker @('exec',$id,'sh','-c','pg_restore -l /tmp/daily-backup.dump > /dev/null')
+     InvokeDocker @('cp',($id+':/tmp/daily-backup.dump'),(Join-Path $dir 'database.dump'))
+    } finally { & docker exec $id rm -f /tmp/daily-backup.dump | Out-Null }
+    $backend=((Dc @('ps','-q','backend')) | Out-String).Trim()
+    if($backend){ InvokeDocker @('cp',($backend+':/data/documents'),(Join-Path $dir 'documents')) }
+    else { New-Item -ItemType Directory -Force (Join-Path $dir 'documents') | Out-Null }
+    $counts=(InvokeDocker @('exec',$id,'psql','-U','trade_user','-d','trade_platform','-At','-c',"SELECT 'packing_rows='||(SELECT count(*) FROM t_packing_source_row)||' invoice_rows='||(SELECT count(*) FROM t_invoice_source_row)||' deadline_permits='||(SELECT count(*) FROM t_deadline_permit)||' registrations='||(SELECT count(*) FROM t_export_registration)||' users='||(SELECT count(*) FROM m_user);") | Out-String).Trim()
+    $hash=(Get-FileHash (Join-Path $dir 'database.dump') -Algorithm SHA256).Hash.ToLowerInvariant()
+    $size=(Get-Item (Join-Path $dir 'database.dump')).Length
+    WriteUtf8 (Join-Path $dir 'manifest.txt') ("created=$stamp`r`ndatabase_sha256=$hash`r`ndatabase_bytes=$size`r`n$counts`r`nrestore=see docs/BACKUP-RESTORE.md`r`n")
+    $old=Get-ChildItem $BackupRoot -Directory | Where-Object { $_.Name -match '^\d{8}-\d{6}$' } | Sort-Object Name -Descending | Select-Object -Skip 14
+    foreach($o in $old){ Remove-Item -LiteralPath $o.FullName -Recurse -Force }
+    BackupLog "OK $stamp $size bytes $counts (removed $(@($old).Count) old)"
+    Write-Host "Backup written to $dir"
+   } catch { BackupLog ('FAILED '+$_.Exception.Message); throw }
+  }
  }
 } catch {Write-Host ("ERROR: "+$_.Exception.Message) -ForegroundColor Red;exit 1}
