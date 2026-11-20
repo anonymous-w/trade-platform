@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test'
-for(const path of ['/exports/results/source/11','/exports/results/invoice-source/11','/exports/sources/11','/registrations/11','/monitor/11','/sales/contracts/11','/exports/11','/sales/11','/exports/11/documents','/sales/11/documents'])test(`detail return stays visible in heading even on load failure: ${path}`,async({page})=>{
+for(const path of ['/exports/results/source/11','/exports/results/invoice-source/11','/registrations/11','/monitor/11'])test(`detail return stays visible in heading even on load failure: ${path}`,async({page})=>{
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message))
  await page.route('**/api/**',r=>{
   const p=new URL(r.request().url()).pathname;if(!p.startsWith('/api/'))return r.continue()

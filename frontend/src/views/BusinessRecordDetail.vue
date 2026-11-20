@@ -13,6 +13,7 @@ import {
 } from '../businessDetailPresentation';
 import { usePageNavigation } from '../composables/pageNavigation';
 import RecordActions from '../components/RecordActions.vue';
+import RelatedRecords from '../components/RelatedRecords.vue';
 const props = defineProps<{ sourceKind?: string }>();
 const route = useRoute(),
   router = useRouter(),
@@ -89,15 +90,6 @@ onMounted(load);
             <dd class="model-number">{{ displayValue(data.record.model_no) }}</dd>
           </div>
         </dl>
-        <div v-if="data.record.export_id" class="actions detail-actions">
-          <el-button v-if="data.record.export_id" @click="router.push('/exports/' + data.record.export_id)"
-            >関連輸出詳細</el-button
-          ><el-button
-            v-if="data.record.export_id"
-            @click="router.push('/exports/' + data.record.export_id + '/documents')"
-            >原票を見る</el-button
-          >
-        </div>
       </section>
       <div class="detail-grid">
         <section v-for="section in groups" :key="section.key" class="panel detail-group">
@@ -137,6 +129,12 @@ onMounted(load);
           </section></el-collapse-item
         ></el-collapse
       >
+      <RelatedRecords
+        v-if="data.record && !data.record.deleted_at"
+        :contract="data.record.contract_no"
+        :kind="data.kind"
+        :id="String(route.params.id)"
+      />
       <section v-if="provenance?.items.length" class="panel detail-provenance">
         <header class="panel-heading">
           <h2>{{ provenance.title }}</h2>

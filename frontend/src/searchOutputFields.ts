@@ -1,5 +1,6 @@
 import { packingFields, invoiceFields } from './exportResultFields';
 import type { OutputField } from './searchOutput';
+import { daysText, deadlineLabel, nextDueText } from './deadlineStatus';
 export const fields = (items: [string, string][]): OutputField[] => items.map(([key, label]) => ({ key, label }));
 export const packingOutput = packingFields.filter(field => field.key !== 'sequence_no');
 export const invoiceOutput = [
@@ -23,6 +24,12 @@ export function annualText(row: any, year: number) {
     .join('\n');
 }
 export const monitoringOutput: OutputField[] = [
+  { key: 'deadline_status', label: '状態（記録上の期限）', value: (row: any) => deadlineLabel(row.deadline_status) },
+  {
+    key: 'next_due_date',
+    label: '次の期限',
+    value: (row: any) => (row.next_due_date ? `${nextDueText(row)} ${daysText(row.days_left)}` : '—')
+  },
   ...fields([
     ['contract_no', '契約番号'],
     ['export_no', '輸出管理番号'],
@@ -48,49 +55,3 @@ export const monitoringOutput: OutputField[] = [
     ['conditions_text', '条件内容']
   ])
 ];
-export const sourceOutput = fields([
-  ['contractNo', '契約番号'],
-  ['equipmentName', '設備名称'],
-  ['modelNo', '型番'],
-  ['partName', '分解部名称'],
-  ['partCode', '包装番号'],
-  ['quantity', '数量'],
-  ['quantityUnit', '数量単位'],
-  ['widthMm', '幅 W（mm）'],
-  ['depthMm', '奥行 D（mm）'],
-  ['heightMm', '高さ H（mm）'],
-  ['weightKg', '重量（kg）'],
-  ['volumeM3', '体積（m³）'],
-  ['containerText', 'コンテナ'],
-  ['departurePort', '出発港'],
-  ['destinationPort', '目的港'],
-  ['freightAmount', '運送費'],
-  ['fileName', '取込元ファイル'],
-  ['sourceRow', 'Excel行']
-]);
-export const exportOutput = fields([
-  ['export_no', '輸出番号'],
-  ['invoice_no', 'インボイス番号'],
-  ['export_date', '出荷日'],
-  ['equipment', '設備名称'],
-  ['models', '型番'],
-  ['customer_name', '取引先'],
-  ['containers', 'コンテナ']
-]);
-export const salesOutput = fields([
-  ['order_no', '受注番号'],
-  ['order_date', '受注日'],
-  ['customer_name', '取引先'],
-  ['total_amount', '金額'],
-  ['currency_code', '通貨'],
-  ['order_status', '受注状態']
-]);
-export const containerOutput = fields([
-  ['export_no', '輸出番号'],
-  ['export_date', '出荷日'],
-  ['models', '型番'],
-  ['customer_name', '取引先'],
-  ['container_type', '箱種'],
-  ['container_qty', '数量'],
-  ['record_basis', '記録根拠']
-]);

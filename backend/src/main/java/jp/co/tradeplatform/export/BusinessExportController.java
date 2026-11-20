@@ -77,7 +77,11 @@ public class BusinessExportController {
   public Map<String,Object> search(@RequestParam(defaultValue="packing")String type,
       @RequestParam(defaultValue="")String contract,@RequestParam(defaultValue="")String equipment,
       @RequestParam(defaultValue="")String model,@RequestParam(defaultValue="")String manufacturer,@RequestParam(defaultValue="all")String source,@RequestParam(required=false)Long batch,
-      @RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="20")int size) {
+      @RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="20")int size,
+      @RequestParam(defaultValue="contract")String sort,@RequestParam(defaultValue="asc")String order) {
+    String sortSql=sortExpression(type,sort);
+    if(sortSql==null||!Set.of("asc","desc").contains(order))
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"並び順の指定を確認してください");
     if(!Set.of("all","packing","invoice").contains(source)||(batch!=null&&(batch<=0||source.equals("all")))||!Set.of("packing","invoice").contains(type) || page<0 || size<1 || size>100 ||
         List.of(contract,equipment,model,manufacturer).stream().anyMatch(s->s.length()>200))
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"検索条件・ページを確認してください（検索文字200字以内、表示件数1〜100）");
@@ -91,11 +95,26 @@ public class BusinessExportController {
     if(batch!=null){where.append(" AND source_batch_id=:sourceBatch");args.put("sourceBatch",batch);}
     String from=" FROM ("+sourceRecords(type)+") records";
     long total=db.queryForObject("SELECT count(*)"+from+where,args,Long.class);
-    var rows=db.queryForList("SELECT *"+from+where+" ORDER BY contract_no ASC NULLS LAST,kind,record_id,export_id NULLS FIRST LIMIT :limit OFFSET :offset",args);
+    // The chosen column first; the original contract/kind/record order keeps ties (and the default) stable.
+    var rows=db.queryForList("SELECT *"+from+where+" ORDER BY "+sortSql+" "+order.toUpperCase(Locale.ROOT)+" NULLS LAST,contract_no ASC NULLS LAST,kind,record_id,export_id NULLS FIRST LIMIT :limit OFFSET :offset",args);
     // Aggregate the same filtered dataset before pagination, never the repeated Excel contract total.
     // PostgreSQL NUMERIC and text on the wire retain decimal precision; absent amounts stay absent.
     var summaries=type.equals("invoice")?db.queryForList("SELECT contract_no AS \"contractNo\",NULLIF(btrim(currency_code),'') AS \"currencyCode\",sum(NULLIF(line_amount,'')::numeric)::text AS amount,count(*) AS \"rowCount\",count(*) FILTER(WHERE NULLIF(line_amount,'') IS NULL) AS \"missingAmountCount\""+from+where+" GROUP BY contract_no,NULLIF(btrim(currency_code),'') ORDER BY contract_no NULLS LAST,NULLIF(btrim(currency_code),'') NULLS LAST",args):List.of();
     return Map.of("rows",rows,"total",total,"page",page,"size",size,"type",type,"summaries",summaries);
+  }
+  /** Whitelisted sort columns per list; numbers stored as text sort numerically, non-numbers last. */
+  static String sortExpression(String type,String sort){
+    String number="CASE WHEN %1$s ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN CAST(%1$s AS numeric) END";
+    return switch(sort){
+      case "contract"->"contract_no";
+      case "equipment"->"equipment_name";
+      case "model"->"model_no";
+      case "quantity"->String.format(number,"quantity");
+      case "manufacturer"->type.equals("invoice")?"manufacturer":null;
+      case "amount"->type.equals("invoice")?String.format(number,"line_amount"):null;
+      case "weight"->type.equals("packing")?String.format(number,"weight_kg"):null;
+      case "volume"->type.equals("packing")?String.format(number,"volume_m3"):null;
+      default->null;};
   }
   private static void filter(StringBuilder where,Map<String,Object> args,String col,String name,String value){
     if(!value.isBlank()){where.append(" AND "+col+" ILIKE :"+name);args.put(name,SearchText.contains(value.strip()));}
@@ -160,13 +179,5 @@ public class BusinessExportController {
     Map<String,String> result=new LinkedHashMap<>();
     row.forEach((key,value)->result.put(key,value==null?null:value.toString()));
     return result;
-  }
-  @GetMapping("/sources/{id}")
-  public Map<String,Object> source(@PathVariable long id)throws Exception{
-    var rows=db.queryForList("SELECT r.data::text,r.source_id,r.batch_id,b.file_name FROM v_packing_source_row r JOIN t_packing_import_batch b ON b.batch_id=r.batch_id WHERE r.deleted_at IS NULL AND r.source_id=:id",Map.of("id",id));
-    if(rows.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"原資料が見つかりません");
-    var row=rows.getFirst();Map<String,Object> result=new LinkedHashMap<>();
-    result.putAll(PackingSourceView.read(json,(String)row.get("data")));
-    result.put("sourceId",row.get("source_id"));result.put("batchId",row.get("batch_id"));result.put("fileName",row.get("file_name"));return result;
   }
 }

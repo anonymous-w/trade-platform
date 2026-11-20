@@ -140,30 +140,63 @@ public class DeadlineController {
   @GetMapping("/api/deadlines")
   public Map<String,Object> list(@RequestParam(defaultValue="")String contract,@RequestParam(defaultValue="")String product,@RequestParam(defaultValue="")String model,
       @RequestParam(defaultValue="")String permit,@RequestParam(defaultValue="")String person,@RequestParam(required=false)Long batch,@RequestParam(defaultValue="permitDate")String dateType,
-      @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE) @RequestParam(required=false)LocalDate dateFrom,@org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE) @RequestParam(required=false)LocalDate dateTo,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="20")int size){
+      @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE) @RequestParam(required=false)LocalDate dateFrom,@org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE) @RequestParam(required=false)LocalDate dateTo,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="20")int size,
+      @RequestParam(defaultValue="")String status,@RequestParam(defaultValue="deadline")String sort,@RequestParam(defaultValue="asc")String order){
     if((batch!=null&&batch<=0)||page<0||size<1||size>100||List.of(contract,product,model,permit,person).stream().anyMatch(s->s.length()>200))throw DeadlineParser.bad("検索条件を確認してください");
+    if(!status.isEmpty()&&!Set.of("OVERDUE","SOON","SCHEDULED","DONE","NONE").contains(status))throw DeadlineParser.bad("状態の指定が不正です");
+    // Whitelisted sort expressions only; "deadline" = most urgent status first, then the nearest open deadline.
+    String sortSql=switch(sort){
+      case "deadline"->"CASE deadline_status WHEN 'OVERDUE' THEN 0 WHEN 'SOON' THEN 1 WHEN 'SCHEDULED' THEN 2 WHEN 'DONE' THEN 3 ELSE 4 END %1$s,next_due_date %1$s NULLS LAST";
+      case "nextDue"->"next_due_date %1$s NULLS LAST";
+      case "contract"->"contract_no %1$s NULLS LAST";
+      case "permitDate"->"permit_date %1$s NULLS LAST";
+      case "validUntil"->"valid_until %1$s NULLS LAST";
+      default->throw DeadlineParser.bad("並び順の指定が不正です");};
+    if(!Set.of("asc","desc").contains(order))throw DeadlineParser.bad("並び順の指定が不正です");
+    LocalDate today=DeadlineStatus.today();
     if(dateFrom!=null&&dateTo!=null&&dateFrom.isAfter(dateTo))throw DeadlineParser.bad("開始日は終了日以前にしてください");
     String dateColumn=switch(dateType){case "permitDate"->"p.permit_date";case "validUntil"->"p.valid_until";case "blDate"->"p.bl_date";default->throw DeadlineParser.bad("日付種類が不正です");};
     StringBuilder where=new StringBuilder(" WHERE p.deleted_at IS NULL");Map<String,Object>args=new HashMap<>(Map.of("limit",size,"offset",(long)page*size));
     filter(where,args,"p.contract_no","contract",contract);filter(where,args,"p.product_name","product",product);filter(where,args,"p.model_no","model",model);filter(where,args,"p.export_permit_no","permit",permit);filter(where,args,"p.person_in_charge","person",person);
     if(dateFrom!=null){where.append(" AND "+dateColumn+">=:from");args.put("from",dateFrom);}if(dateTo!=null){where.append(" AND "+dateColumn+"<=:to");args.put("to",dateTo);}
     if(batch!=null){where.append(" AND EXISTS(SELECT 1 FROM t_deadline_import_row ir WHERE ir.permit_id=p.permit_id AND ir.import_id=:batch)");args.put("batch",batch);}
-    long total=db.queryForObject("SELECT count(*)"+FROM+where,args,Long.class);
-    return Map.of("rows",db.queryForList("""
+    args.put("today",today);args.put("soon",today.plusDays(DeadlineStatus.SOON_DAYS));
+    String base="""
       SELECT p.permit_id,c.contract_id,e.equipment_id,p.contract_no,p.product_name,p.model_no,
         p.export_permit_no,p.permit_date,p.valid_until,p.person_in_charge,p.responsible_person,p.conditions_text,src.source_batch_id,src.source_file_name,src.source_sheet_name,src.source_row,
         NULL::text AS export_no,NULL::text AS manufacturer,
+        dl.next_due_date,dl.next_due_year,(dl.next_due_date-CAST(:today AS date)) AS days_left,
+      """+DeadlineStatus.STATUS_SQL+"""
+         AS deadline_status,
         (SELECT jsonb_agg(jsonb_build_object('year',y.year_no,'due',y.source_due_date,
           'planned',y.source_planned_date,'completed',y.source_completed_date,'text',y.source_text,
           'manualPlanned',y.manual_planned_date,'manualCompleted',y.manual_completed_date,'manualStatus',y.manual_status)
           ORDER BY y.year_no)::text FROM v_deadline_year y WHERE y.permit_id=p.permit_id) AS years_json
-      """+FROM+where+" ORDER BY p.permit_id DESC LIMIT :limit OFFSET :offset",args),"total",total,"page",page,"size",size);
+      """+FROM+DeadlineStatus.LATERAL_SQL+where;
+    String outer=status.isEmpty()?"":" WHERE deadline_status=:status";if(!status.isEmpty())args.put("status",status);
+    long total=db.queryForObject("SELECT count(*) FROM ("+base+") listed"+outer,args,Long.class);
+    String orderBy=" ORDER BY "+String.format(sortSql,order.toUpperCase(Locale.ROOT))+",permit_id DESC";
+    return Map.of("rows",db.queryForList("SELECT * FROM ("+base+") listed"+outer+orderBy+" LIMIT :limit OFFSET :offset",args),"total",total,"page",page,"size",size,"today",today);
+  }
+  /** Open yearly records that are overdue or due within the reminder window, nearest first (home page). */
+  @GetMapping("/api/deadlines/upcoming")
+  public Map<String,Object> upcoming(@RequestParam(defaultValue="6")int limit){
+    if(limit<1||limit>50)throw DeadlineParser.bad("件数を確認してください");
+    LocalDate today=DeadlineStatus.today();
+    Map<String,Object> args=Map.of("today",today,"soon",today.plusDays(DeadlineStatus.SOON_DAYS),"limit",limit);
+    String open=" FROM v_deadline_year y JOIN v_deadline_permit p ON p.permit_id=y.permit_id WHERE p.deleted_at IS NULL AND y.source_due_date IS NOT NULL"
+      +" AND COALESCE(y.manual_completed_date,y.source_completed_date) IS NULL AND y.source_due_date<=CAST(:soon AS date)";
+    var counts=db.queryForMap("SELECT count(*) FILTER (WHERE y.source_due_date<CAST(:today AS date)) AS overdue,count(*) FILTER (WHERE y.source_due_date>=CAST(:today AS date)) AS soon"+open,args);
+    var rows=db.queryForList("SELECT p.permit_id,p.contract_no,p.product_name,p.export_permit_no,y.year_no,y.source_due_date AS due_date,"
+      +"(y.source_due_date-CAST(:today AS date)) AS days_left,CASE WHEN y.source_due_date<CAST(:today AS date) THEN 'OVERDUE' ELSE 'SOON' END AS deadline_status"
+      +open+" ORDER BY y.source_due_date,p.permit_id,y.year_no LIMIT :limit",args);
+    return Map.of("today",today,"windowDays",DeadlineStatus.SOON_DAYS,"overdue",counts.get("overdue"),"soon",counts.get("soon"),"rows",rows);
   }
   private static void filter(StringBuilder w,Map<String,Object>a,String col,String key,String value){if(!value.isBlank()){w.append(" AND "+col+" ILIKE :"+key);a.put(key,SearchText.contains(value.strip()));}}
   @GetMapping("/api/deadlines/{id}")
   public Map<String,Object> detail(@PathVariable long id,org.springframework.security.core.Authentication auth)throws Exception{
     var rows=db.queryForList("SELECT p.*,c.contract_id,src.source_batch_id,src.source_file_name,src.source_sheet_name,src.source_row"+FROM+" WHERE p.permit_id=:id",Map.of("id",id));if(rows.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"記録が見つかりません");var data=rows.get(0);if(data.get("deleted_at")!=null&&auth.getAuthorities().stream().noneMatch(a->a.getAuthority().equals("ROLE_ADMIN")))throw new ResponseStatusException(HttpStatus.NOT_FOUND,"記録が見つかりません");data.put("source_data",json.readTree(data.get("source_data").toString()));data.remove("import_key");
-    return Map.of("record",data,"canEdit",recordPermission.canEdit(auth,"deadline",id),"years",db.queryForList("SELECT year_no,source_due_date,source_planned_date,source_completed_date,source_text,manual_planned_date,manual_completed_date,manual_status,manual_notes FROM v_deadline_year WHERE permit_id=:id ORDER BY year_no",Map.of("id",id)),
+    return Map.of("today",DeadlineStatus.today(),"soonDays",DeadlineStatus.SOON_DAYS,"record",data,"canEdit",recordPermission.canEdit(auth,"deadline",id),"years",db.queryForList("SELECT year_no,source_due_date,source_planned_date,source_completed_date,source_text,manual_planned_date,manual_completed_date,manual_status,manual_notes FROM v_deadline_year WHERE permit_id=:id ORDER BY year_no",Map.of("id",id)),
       "attachments",db.queryForList("SELECT DISTINCT b.import_id,b.file_name,b.created_at FROM t_deadline_import b JOIN t_deadline_import_row r ON r.import_id=b.import_id WHERE r.permit_id=:id ORDER BY b.import_id DESC",Map.of("id",id)));
   }
 }

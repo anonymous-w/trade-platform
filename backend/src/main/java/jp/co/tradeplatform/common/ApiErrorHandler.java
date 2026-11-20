@@ -25,6 +25,8 @@ public class ApiErrorHandler {
       org.springframework.web.multipart.support.MissingServletRequestPartException.class,
       org.springframework.http.converter.HttpMessageNotReadableException.class})
   ResponseEntity<Map<String,String>> invalid(Exception e) { return error(400,"入力値・必須項目・ファイルを確認してください"); }
+  @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+  ResponseEntity<Map<String,String>> notFound(Exception e) { return error(404,"指定された機能またはデータが見つかりません"); }
   @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
   ResponseEntity<Map<String,String>> method(Exception e) { return error(405,"この操作は対応していません"); }
   @ExceptionHandler(org.springframework.web.HttpMediaTypeNotSupportedException.class)

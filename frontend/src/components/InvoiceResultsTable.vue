@@ -6,8 +6,13 @@ const outputSelection = inject(outputSelectionKey, undefined);
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
 import { displayValue, formatAmount } from '../api/display';
 import { currencyLabel, unitLabel } from '../exportResultFields';
-const props = defineProps<{ rows: any[]; busy: boolean; offset?: number }>();
-defineEmits<{ detail: [row: any] }>();
+import { tableOrder, type SortOrder } from '../composables/listQuery';
+const props = defineProps<{ rows: any[]; busy: boolean; offset?: number; sortKey?: string; sortOrder?: SortOrder }>();
+const emit = defineEmits<{ detail: [row: any]; sort: [key: string, order: SortOrder | null] }>();
+// Header sorting is done by the server across all pages; the table only reports the clicked column.
+function onSortChange({ prop, order }: { prop: string; order: string | null }) {
+  emit('sort', prop, order === 'ascending' ? 'asc' : order === 'descending' ? 'desc' : null);
+}
 const pinContract = ref(false);
 let screen: MediaQueryList | undefined;
 function updatePin() {
@@ -43,29 +48,37 @@ const currencyCaption = computed(() =>
     :max-height="560"
     empty-text="該当するデータがありません"
     :row-key="(r: any) => `${r.kind}:${r.record_id}`"
+    :default-sort="sortKey ? { prop: sortKey, order: tableOrder(sortOrder || 'asc') } : undefined"
+    @sort-change="onSortChange"
   >
     <el-table-column v-if="outputSelection" type="selection" width="46" fixed="left" />
     <el-table-column label="No." width="64" align="center" :fixed="pinContract ? 'left' : false"
       ><template #default="s">{{ (offset || 0) + s.$index + 1 }}</template></el-table-column
     >
-    <el-table-column label="契約番号" min-width="125" :fixed="pinContract ? 'left' : false" show-overflow-tooltip
+    <el-table-column
+      label="契約番号"
+      prop="contract"
+      sortable="custom"
+      min-width="125"
+      :fixed="pinContract ? 'left' : false"
+      show-overflow-tooltip
       ><template #default="s"
         ><span class="contract-value">{{ displayValue(s.row.contract_no) }}</span></template
       ></el-table-column
     >
-    <el-table-column label="商品名" min-width="190" show-overflow-tooltip
+    <el-table-column label="商品名" prop="equipment" sortable="custom" min-width="190" show-overflow-tooltip
       ><template #default="s">{{ displayValue(s.row.equipment_name) }}</template></el-table-column
     >
-    <el-table-column label="型番" min-width="155" show-overflow-tooltip
+    <el-table-column label="型番" prop="model" sortable="custom" min-width="155" show-overflow-tooltip
       ><template #default="s">{{ displayValue(s.row.model_no) }}</template></el-table-column
     >
-    <el-table-column label="メーカー" min-width="190" show-overflow-tooltip
+    <el-table-column label="メーカー" prop="manufacturer" sortable="custom" min-width="190" show-overflow-tooltip
       ><template #default="s">{{ displayValue(s.row.manufacturer) }}</template></el-table-column
     >
     <el-table-column label="製造年月" min-width="120"
       ><template #default="s">{{ displayValue(s.row.manufacturing_date) }}</template></el-table-column
     >
-    <el-table-column label="数量" min-width="100" align="right"
+    <el-table-column label="数量" prop="quantity" sortable="custom" min-width="104" align="right"
       ><template #default="s"
         >{{ displayValue(s.row.quantity)
         }}<span v-if="s.row.quantity != null && s.row.quantity_unit">{{
@@ -79,6 +92,8 @@ const currencyCaption = computed(() =>
         { key: 'line_amount', label: '明細金額' }
       ]"
       :key="c.key"
+      :prop="c.key === 'line_amount' ? 'amount' : undefined"
+      :sortable="c.key === 'line_amount' ? 'custom' : false"
       :label="c.label + currencyCaption"
       min-width="140"
       align="right"

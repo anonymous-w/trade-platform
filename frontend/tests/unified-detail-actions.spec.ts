@@ -10,7 +10,7 @@ for(const role of ['admin','owner','reader'])test(`consistent detail actions acr
   if(path.startsWith('/api/business-exports/details/'))return r.fulfill({json:{kind:path.includes('invoice-source')?'invoice-source':'source',view:path.includes('invoice-source')?'invoice':'packing',canEdit,record:{record_id:11,record_version:1,contract_no:'TEST',equipment_name:'Machine'},sections:[]}})
   return r.fulfill({json:{rows:[],total:0}})
  })
- for(const path of ['/exports/results/source/11','/exports/results/invoice-source/11','/registrations/11','/monitor/11','/sales/contracts/11']){
+ for(const path of ['/exports/results/source/11','/exports/results/invoice-source/11','/registrations/11','/monitor/11']){
   await page.goto(path)
   const actions=page.locator('#page-header-actions')
   await expect(actions.getByRole('button')).toHaveText(canEdit?(admin?['編集','削除','一覧に戻る']:['編集','一覧に戻る']):['一覧に戻る'])

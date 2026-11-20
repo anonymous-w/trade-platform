@@ -61,41 +61,7 @@ test('root authenticates first and login opens the business menu', async ({page}
   expect(errors).toEqual([])
 })
 
-test('detail and preview breadcrumbs restore tab, hidden filter, draft, applied query and page', async ({page}) => {
-  const {requests, errors} = await setup(page)
-  await page.goto('/exports/records?view=records')
-  await searchPanel(page).getByLabel('Invoice No.', {exact: true}).fill('APPLIED')
-  await searchPanel(page).getByRole('button', {name: '展開'}).click()
-  await searchPanel(page).getByLabel('取引先', {exact: true}).fill('Customer')
-  await searchPanel(page).getByRole('button', {name: '折りたたむ'}).click()
-  const response = page.waitForResponse(r => new URL(r.url()).pathname === '/api/exports')
-  await searchPanel(page).getByRole('button', {name: '検索', exact: true}).click()
-  await response
-  await nextPage(page, '/exports')
-  await searchPanel(page).getByLabel('Invoice No.', {exact: true}).fill('DRAFT')
-  const count = calls(requests, '/exports').length
-  await page.getByRole('button', {name: '詳細', exact: true}).first().click()
-  await expect(crumbs(page)).toHaveText(/登録済み輸出（従来検索）\s*\/\s*輸出詳細/)
-  await expect(page.locator('.page-title')).toHaveCount(0)
-  await page.getByRole('button', {name: '原票を見る'}).click()
-  await expect(crumbs(page)).toHaveText(/登録済み輸出（従来検索）\s*\/\s*輸出詳細\s*\/\s*原票プレビュー/)
-  await crumbs(page).getByText('輸出詳細', {exact: true}).click()
-  await expect(page).toHaveURL(/\/exports\/7$/)
-  await crumbs(page).getByText('登録済み輸出（従来検索）', {exact: true}).click()
-  await expect(page).toHaveURL(/\/exports\/records\?view=records$/)
-  await expect(searchPanel(page).getByLabel('Invoice No.', {exact: true})).toHaveValue('DRAFT')
-  await expect(searchPanel(page).getByRole('status')).toHaveText('詳細条件 1 件設定中')
-  await expect(page.locator('.el-pager .is-active')).toHaveText('2')
-  expect(calls(requests, '/exports')).toHaveLength(count)
-  const paged = page.waitForResponse(r => new URL(r.url()).pathname === '/api/exports')
-  await page.locator('.el-pagination .el-pager').getByText('3', {exact: true}).click()
-  await paged
-  expect(calls(requests, '/exports').at(-1)!.searchParams.get('invoiceNo')).toBe('APPLIED')
-  expect(calls(requests, '/exports').at(-1)!.searchParams.get('customer')).toBe('Customer')
-  expect(errors).toEqual([])
-})
-
-for (const mode of ['sales', 'monitor']) {
+for (const mode of ['monitor']) {
   test(`${mode}: detail return preserves deadline filters and page`, async ({page}) => {
     const {requests, errors} = await setup(page)
     await page.goto('/' + mode)
@@ -114,40 +80,6 @@ for (const mode of ['sales', 'monitor']) {
     expect(errors).toEqual([])
   })
 }
-
-test('container origin remains in breadcrumbs and returns to the filtered container list', async ({page}) => {
-  const {requests, errors} = await setup(page)
-  await page.goto('/containers?view=records')
-  await page.getByLabel('型番', {exact: true}).fill('MODEL')
-  await page.getByRole('button', {name: '検索', exact: true}).click()
-  await nextPage(page, '/containers')
-  const count = calls(requests, '/containers').length
-  await page.getByRole('button', {name: '詳細', exact: true}).first().click()
-  await expect(crumbs(page)).toHaveText(/コンテナ実績\s*\/\s*輸出詳細/)
-  await crumbs(page).getByText('コンテナ実績', {exact: true}).click()
-  await expect(page).toHaveURL(/\/containers\?view=records$/)
-  await expect(page.getByLabel('型番', {exact: true})).toHaveValue('MODEL')
-  await expect(page.locator('.el-pager .is-active')).toHaveText('2')
-  expect(calls(requests, '/containers')).toHaveLength(count)
-  expect(errors).toEqual([])
-})
-
-test('legacy sales tab and search survive preview and browser back navigation', async ({page}) => {
-  const {errors} = await setup(page)
-  await page.goto('/sales')
-  await page.getByRole('tab', {name: '既存受注・販売'}).click()
-  await searchPanel(page).getByLabel('受注No. / 取引先', {exact: true}).fill('ORDER')
-  await nextPage(page, '/sales')
-  await page.getByRole('button', {name: '詳細', exact: true}).first().click()
-  await page.getByRole('button', {name: '帳票を見る'}).click()
-  await expect(crumbs(page)).toHaveText(/販売管理\s*\/\s*受注詳細\s*\/\s*帳票プレビュー/)
-  await page.goBack()
-  await crumbs(page).getByText('販売管理', {exact: true}).click()
-  await expect(page.getByRole('tab', {name: '既存受注・販売'})).toHaveAttribute('aria-selected', 'true')
-  await expect(searchPanel(page).getByLabel('受注No. / 取引先', {exact: true})).toHaveValue('ORDER')
-  await expect(page.locator('.el-pager .is-active')).toHaveText('2')
-  expect(errors).toEqual([])
-})
 
 test('import invalidation refreshes retained queries without resetting their filters', async ({page}) => {
   const {requests, errors} = await setup(page)
@@ -176,12 +108,16 @@ test('import invalidation refreshes retained queries without resetting their fil
 test('return restores the content scroll position', async ({page}) => {
   const {errors} = await setup(page)
   await page.setViewportSize({width: 1440, height: 600})
-  await page.goto('/exports/records?view=records')
-  await expect(page.getByRole('button', {name: '詳細', exact: true}).nth(5)).toBeVisible()
-  const top = await page.locator('.content').evaluate(el => {el.scrollTop = 220; return el.scrollTop})
-  await page.getByRole('button', {name: '詳細', exact: true}).nth(5).click()
+  await page.goto('/monitor')
+  const detail = page.getByRole('button', {name: '詳細', exact: true}).nth(5)
+  await expect(detail).toBeVisible()
+  // Monitor rows are tall: bring the button into view first, then remember the position the user leaves from.
+  await detail.scrollIntoViewIfNeeded()
+  const top = await page.locator('.content').evaluate(el => el.scrollTop)
+  expect(top).toBeGreaterThan(0)
+  await detail.click()
   await expect(crumbs(page)).toBeVisible()
-  await crumbs(page).getByText('登録済み輸出（従来検索）', {exact: true}).click()
+  await crumbs(page).getByText('5年間監視記載', {exact: true}).click()
   await expect.poll(() => page.locator('.content').evaluate(el => el.scrollTop)).toBeCloseTo(top, 0)
   expect(errors).toEqual([])
 })

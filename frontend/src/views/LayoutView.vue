@@ -19,7 +19,7 @@ const main = ref<{ $el: HTMLElement } | null>(null);
 const surface = ref<HTMLElement | null>(null);
 let entrance: Animation | undefined;
 const { modulePath, invalidateLists } = providePageNavigation(route);
-const cachedViews = ['ExportList', 'LegacyExportList', 'SalesList', 'ContainerHistory', 'MonitorView'];
+const cachedViews = ['ExportList', 'MonitorView'];
 const scrollPositions = new Map<string, number>();
 watch(
   () => route.path,
@@ -69,7 +69,7 @@ async function signout() {
         >
       </div>
       <div class="sidebar-label">業務メニュー</div>
-      <el-menu :default-active="modulePath === '/exports/records' ? '/exports' : modulePath" router class="main-menu">
+      <el-menu :default-active="modulePath" router class="main-menu">
         <el-menu-item
           v-for="m in businessModules"
           :key="m.path"

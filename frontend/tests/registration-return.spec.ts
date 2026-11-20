@@ -31,7 +31,7 @@ test('new registration keeps its menu context through refresh/edit and can retur
 test('editing a record from an export query still returns to that query and pagination',async({page})=>{
  await setup(page);await page.goto('/exports');await page.getByLabel('契約番号',{exact:true}).fill('C-LIST');await page.getByRole('button',{name:'検索',exact:true}).click();await page.locator('.el-pager').getByText('2',{exact:true}).click();await page.getByRole('button',{name:'詳細',exact:true}).click();await page.getByRole('button',{name:'編集',exact:true}).click();await expect(page).toHaveURL(/\/registrations\/31\/edit$/)
  await page.getByLabel('メーカー',{exact:true}).fill('Maker');await page.getByRole('button',{name:'更新',exact:true}).click();await expect(page).toHaveURL(/\/registrations\/31$/);await expect(page.getByRole('button',{name:'続けて登録',exact:true})).toHaveCount(0)
- await page.getByRole('button',{name:'一覧に戻る',exact:true}).click();await expect(page).toHaveURL(/\/exports$/);await expect(page.getByLabel('契約番号',{exact:true})).toHaveValue('C-LIST');await expect(page.locator('.el-pager .is-active')).toHaveText('2')
+ await page.getByRole('button',{name:'一覧に戻る',exact:true}).click();await expect(page).toHaveURL(/\/exports\?type=invoice&contract=C-LIST&page=2$/);await expect(page.getByLabel('契約番号',{exact:true})).toHaveValue('C-LIST');await expect(page.locator('.el-pager .is-active')).toHaveText('2')
 })
 
 test('list return stays at the upper right before editing, after cancelling, and after saving',async({page})=>{

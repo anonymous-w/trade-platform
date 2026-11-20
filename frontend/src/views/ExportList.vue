@@ -12,42 +12,65 @@ import SearchOutput from '../components/SearchOutput.vue';
 import { packingOutput, invoiceOutput } from '../searchOutputFields';
 import { useCachedQuery } from '../composables/pageNavigation';
 import { useMobileSearchToggle } from '../composables/mobileSearchToggle';
+import { queryOrder, queryPage, queryText, sameQuery, type SortOrder } from '../composables/listQuery';
 import SearchCardHeading from '../components/SearchCardHeading.vue';
+type ListType = 'invoice' | 'packing';
+type Conditions = { contract: string; equipment: string; model: string; manufacturer: string };
 const route = useRoute(),
   router = useRouter();
-const empty = () => ({ contract: '', equipment: '', model: '', manufacturer: '' });
-const readType = () =>
+const LIST_PATH = '/exports';
+const FIELDS = ['contract', 'equipment', 'model', 'manufacturer'] as const;
+// Sort keys the backend accepts for each list (BusinessExportController.sortExpression).
+const SORTS: Record<ListType, string[]> = {
+  invoice: ['contract', 'equipment', 'model', 'manufacturer', 'quantity', 'amount'],
+  packing: ['contract', 'equipment', 'model', 'quantity', 'weight', 'volume']
+};
+const DEFAULT_SORT = 'contract';
+const empty = (): Conditions => ({ contract: '', equipment: '', model: '', manufacturer: '' });
+const readType = (): ListType =>
   route.query.type === 'packing' || (route.query.type == null && route.query.source === 'packing')
     ? 'packing'
     : 'invoice';
-const form = reactive(empty()),
-  type = ref(readType());
 const readSource = () => (route.query.source === readType() ? String(route.query.source) : undefined);
 const readBatch = () =>
   readSource() && typeof route.query.batch === 'string' && /^[1-9][0-9]*$/.test(route.query.batch)
     ? route.query.batch
     : undefined;
+const readConditions = (): Conditions => {
+  const values = empty();
+  for (const key of FIELDS) values[key] = queryText(route.query, key);
+  return values;
+};
+const readSort = (listType: ListType) => {
+  const value = queryText(route.query, 'sort');
+  return SORTS[listType].includes(value) ? value : DEFAULT_SORT;
+};
+const type = ref<ListType>(readType());
+const form = reactive(readConditions()),
+  applied = reactive({ ...form });
 const scopeSource = ref(readSource()),
   scopeBatch = ref(readBatch()),
   scopeLabel = computed(() => (scopeSource.value === 'invoice' ? 'インボイス集計' : 'パッキングリスト集計'));
 const rows = ref<any[]>([]),
   total = ref(0),
-  page = ref(1),
+  page = ref(queryPage(route.query)),
+  sortKey = ref(readSort(type.value)),
+  sortOrder = ref<SortOrder>(queryOrder(route.query)),
   busy = ref(false),
   failure = ref('');
 const summaries = ref<InvoiceSummary[]>([]);
 const { mobile: searchMobile, open: searchOpen, toggle: toggleSearch, afterSearch } = useMobileSearchToggle();
-const applied = reactive({ ...form }),
-  activeFilters = computed(() => ({
-    ...applied,
-    manufacturer: type.value === 'invoice' ? applied.manufacturer : undefined
-  }));
+const activeFilters = computed(() => ({
+  ...applied,
+  manufacturer: type.value === 'invoice' ? applied.manufacturer : undefined
+}));
 const activeCount = computed(
   () => Object.values(activeFilters.value).filter(value => typeof value === 'string' && value.trim()).length
 );
-let sequence = 0,
-  routeSequence = 0,
-  routePending = false;
+const sortFilters = computed((): Record<string, string> =>
+  sortKey.value === DEFAULT_SORT && sortOrder.value === 'asc' ? {} : { sort: sortKey.value, order: sortOrder.value }
+);
+let sequence = 0;
 async function load() {
   const current = ++sequence;
   busy.value = true;
@@ -58,6 +81,7 @@ async function load() {
       '/business-exports?' +
         query({
           ...activeFilters.value,
+          ...sortFilters.value,
           type: type.value,
           page: page.value - 1,
           size: 20,
@@ -82,61 +106,90 @@ async function load() {
     if (current === sequence) busy.value = false;
   }
 }
+/** The URL form of the list that is currently shown. */
+function listQuery(): Record<string, string | undefined> {
+  const q: Record<string, string | undefined> = {
+    type: type.value,
+    source: scopeSource.value,
+    batch: scopeBatch.value
+  };
+  for (const key of FIELDS) q[key] = applied[key].trim() || undefined;
+  if (page.value > 1) q.page = String(page.value);
+  return { ...q, ...sortFilters.value };
+}
+function writeUrl() {
+  if (route.path !== LIST_PATH) return;
+  const next = listQuery();
+  if (!sameQuery(next, route.query)) void router.replace({ path: route.path, query: next });
+}
 function search() {
   Object.assign(applied, form);
   page.value = 1;
+  writeUrl();
   void load();
 }
-function scopeQuery() {
-  return { ...route.query, type: type.value, source: scopeSource.value, batch: scopeBatch.value };
+function changePage() {
+  writeUrl();
+  void load();
+}
+function changeSort(key: string, order: SortOrder | null) {
+  sortKey.value = order && SORTS[type.value].includes(key) ? key : DEFAULT_SORT;
+  sortOrder.value = order || 'asc';
+  page.value = 1;
+  writeUrl();
+  void load();
 }
 function clearScope() {
   scopeSource.value = undefined;
   scopeBatch.value = undefined;
   page.value = 1;
-  void router.replace({ path: route.path, query: scopeQuery() });
+  writeUrl();
   void load();
 }
 function clear() {
   Object.assign(form, empty());
-  const had = !!scopeSource.value;
   scopeSource.value = undefined;
   scopeBatch.value = undefined;
-  if (had) void router.replace({ path: route.path, query: scopeQuery() });
   search();
 }
 function switchType() {
-  if (route.path !== '/exports' || (readType() === type.value && !routePending)) return;
+  if (route.path !== LIST_PATH) return;
   if (scopeSource.value && scopeSource.value !== type.value) {
     scopeSource.value = undefined;
     scopeBatch.value = undefined;
   }
+  if (!SORTS[type.value].includes(sortKey.value)) {
+    sortKey.value = DEFAULT_SORT;
+    sortOrder.value = 'asc';
+  }
   page.value = 1;
   rows.value = [];
   total.value = 0;
-  const current = ++routeSequence;
-  routePending = true;
-  void router.replace({ path: route.path, query: scopeQuery() }).finally(() => {
-    if (current === routeSequence) routePending = false;
-  });
+  writeUrl();
   void load();
 }
+// Back/forward, shared links and links from other pages: adopt the list described by the URL.
+// A bare /exports (menu link) keeps the list that is already shown and restores its URL.
 watch(
-  () => [route.path, route.query.type, route.query.source, route.query.batch],
+  () => route.fullPath,
   () => {
-    if (route.path !== '/exports') return;
-    const next = readType(),
-      source = readSource(),
-      batch = readBatch();
-    if (next !== type.value || source !== scopeSource.value || batch !== scopeBatch.value) {
-      type.value = next;
-      scopeSource.value = source;
-      scopeBatch.value = batch;
-      page.value = 1;
-      rows.value = [];
-      total.value = 0;
-      void load();
+    if (route.path !== LIST_PATH) return;
+    if (!Object.keys(route.query).length) {
+      writeUrl();
+      return;
     }
+    if (sameQuery(listQuery(), route.query)) return;
+    type.value = readType();
+    scopeSource.value = readSource();
+    scopeBatch.value = readBatch();
+    Object.assign(form, readConditions());
+    Object.assign(applied, form);
+    page.value = queryPage(route.query);
+    sortKey.value = readSort(type.value);
+    sortOrder.value = queryOrder(route.query);
+    rows.value = [];
+    total.value = 0;
+    void load();
   }
 );
 function detail(row: any) {
@@ -230,7 +283,7 @@ useCachedQuery(load);
         :rows="rows"
         :total="total"
         endpoint="/business-exports"
-        :filters="{ ...activeFilters, type, source: scopeSource, batch: scopeBatch }"
+        :filters="{ ...activeFilters, ...sortFilters, type, source: scopeSource, batch: scopeBatch }"
         :id="row => `${row.kind}:${row.record_id}`"
         :fields="type === 'packing' ? packingOutput : invoiceOutput"
         :title="type === 'packing' ? 'パッキングリスト' : 'インボイス'"
@@ -241,9 +294,21 @@ useCachedQuery(load);
             :rows="rows"
             :busy="busy"
             :offset="(page - 1) * 20"
+            :sort-key="sortKey"
+            :sort-order="sortOrder"
             @detail="detail"
+            @sort="changeSort"
           />
-          <InvoiceResultsTable v-else :rows="rows" :busy="busy" :offset="(page - 1) * 20" @detail="detail" />
+          <InvoiceResultsTable
+            v-else
+            :rows="rows"
+            :busy="busy"
+            :offset="(page - 1) * 20"
+            :sort-key="sortKey"
+            :sort-order="sortOrder"
+            @detail="detail"
+            @sort="changeSort"
+          />
         </TableHorizontalScroll>
       </SearchOutput>
       <div class="result-footer">
@@ -254,7 +319,7 @@ useCachedQuery(load);
             :page-size="20"
             :total="total"
             layout="total,prev,pager,next"
-            @current-change="load"
+            @current-change="changePage"
           />
         </div>
       </div>

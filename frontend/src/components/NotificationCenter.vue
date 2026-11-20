@@ -20,7 +20,8 @@ const labels: Record<string, string> = {
   DATA_IMPORT: 'データ取込み',
   DATA_UPDATE: 'データ更新',
   DATA_DELETE: 'データ削除',
-  OPERATION_FAILED: '操作失敗'
+  OPERATION_FAILED: '操作失敗',
+  DEADLINE: '期限のお知らせ'
 };
 let timer: ReturnType<typeof setInterval> | undefined,
   disposed = false,

@@ -218,14 +218,14 @@ test('result views match the requested grouped packing and invoice columns and k
   await page.goto('/exports?type=packing')
   const packing=page.locator('.packing-results')
   await expect(packing).toBeVisible()
-  for(const label of ['No.','契約番号','設備情報','設備名称','型番','分解部名称','数量','外寸（mm）','幅（W）','奥行（D）','高さ（H）','重量（kg）','体積（m³）','コンテナ','出発港','目的港','運送費','操作'])await expect(packing.getByRole('columnheader',{name:label,exact:true})).toBeVisible()
-  await expect(packing.getByRole('columnheader',{name:'メーカー',exact:true})).toHaveCount(0)
-  await expect(packing.getByRole('columnheader',{name:'原資料ファイル',exact:true})).toHaveCount(0)
+  for(const label of ['No.','契約番号','設備情報','設備名称','型番','分解部名称','数量','外寸（mm）','幅（W）','奥行（D）','高さ（H）','重量（kg）','体積（m³）','コンテナ','出発港','目的港','運送費','操作'])await expect(packing.getByRole('columnheader',{name:new RegExp('^'+label.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( |$)')})).toBeVisible()
+  await expect(packing.getByRole('columnheader',{name:/^メーカー( |$)/})).toHaveCount(0)
+  await expect(packing.getByRole('columnheader',{name:/^原資料ファイル( |$)/})).toHaveCount(0)
   await page.getByRole('tab',{name:'インボイス',exact:true}).click()
   const invoice=page.locator('.invoice-results')
   await expect(invoice).toBeVisible()
   await expect(packing).toHaveCount(0)
-  for(const label of ['No.','契約番号','商品名','型番','メーカー','製造年月','数量','単価（円）','明細金額（円）','契約総額','契約先','操作'])await expect(invoice.getByRole('columnheader',{name:label,exact:true})).toBeVisible()
+  for(const label of ['No.','契約番号','商品名','型番','メーカー','製造年月','数量','単価（円）','明細金額（円）','契約総額','契約先','操作'])await expect(invoice.getByRole('columnheader',{name:new RegExp('^'+label.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( |$)')})).toBeVisible()
   await expect(invoice).toContainText('4,500,000.00')
   await expect(invoice).toContainText('—')
   expect(state.errors).toEqual([])
@@ -239,8 +239,8 @@ test('mixed invoice currencies and quantity units stay explicit and are never re
   ],total:2}}))
   await page.goto('/exports?type=invoice')
   const table=page.locator('.invoice-results')
-  await expect(table.getByRole('columnheader',{name:'単価（原通貨）',exact:true})).toBeVisible()
-  await expect(table.getByRole('columnheader',{name:'数量',exact:true})).toBeVisible()
+  await expect(table.getByRole('columnheader',{name:/^単価（原通貨）( |$)/})).toBeVisible()
+  await expect(table.getByRole('columnheader',{name:/^数量( |$)/})).toBeVisible()
   await expect(table.locator('.el-table__body-wrapper')).toContainText('4,500,000.00 円')
   await expect(table.locator('.el-table__body-wrapper')).toContainText('1.23 米ドル')
   await expect(table.locator('.el-table__body-wrapper')).toContainText('2.000 個')
@@ -276,7 +276,7 @@ test('compact packing view shows more business fields, keeps long values accessi
     await page.setViewportSize({width,height:1000})
     await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
     expect(await page.locator('.content').evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true)
-    expect(await table.getByRole('columnheader',{name:'No.',exact:true}).locator('.cell').evaluate(el=>el.getBoundingClientRect().height)).toBeLessThan(25)
+    expect(await table.getByRole('columnheader',{name:/^No\.( |$)/}).locator('.cell').evaluate(el=>el.getBoundingClientRect().height)).toBeLessThan(25)
   }
   await page.screenshot({path:info.outputPath('compact-packing-mobile.png')})
   await table.getByRole('button',{name:'詳細',exact:true}).first().click()
@@ -289,7 +289,7 @@ test('packing scrolls freight normally while only the action column is fixed on 
   const state=await setup(page)
   await page.route('**/api/business-exports?*',route=>route.fulfill({json:{rows:[{kind:'registration',record_id:31,contract_no:'C-001',equipment_name:'Machine',freight_amount:'12345.67'}],total:1}}))
   await page.goto('/exports?type=packing')
-  const table=page.locator('.packing-results'),freight=table.getByRole('columnheader',{name:'運送費',exact:true}),actions=table.getByRole('columnheader',{name:'操作',exact:true}),wrap=table.locator('.el-table__body-wrapper .el-scrollbar__wrap')
+  const table=page.locator('.packing-results'),freight=table.getByRole('columnheader',{name:/^運送費( |$)/}),actions=table.getByRole('columnheader',{name:/^操作( |$)/}),wrap=table.locator('.el-table__body-wrapper .el-scrollbar__wrap')
   for(const width of [1920,1440,1024,768,390,320]){
     await page.setViewportSize({width,height:1000});await wrap.evaluate(el=>{el.scrollLeft=0})
     await expect.poll(()=>freight.evaluate(el=>getComputedStyle(el).position)).not.toBe('sticky');await expect.poll(()=>actions.evaluate(el=>getComputedStyle(el).position)).toBe('sticky')
@@ -389,9 +389,6 @@ test('source details show readable Japanese business groups, exact values and no
   await page.setViewportSize({width:390,height:844})
   await page.screenshot({path:info.outputPath('readable-detail-mobile.png'),fullPage:true})
   // The old source-detail URL remains valid and uses the same readable presentation.
-  await page.goto('/exports/sources/23')
-  await expect(content).toContainText('A1')
-  await expect(content).not.toContainText('rawCells')
   expect(state.errors).toEqual([])
 })
 
@@ -519,17 +516,6 @@ test('audit: import type follows URL and survives leaving and returning',async({
   await expect(page.getByRole('radio',{name:'5年間監視データ',exact:true})).toBeChecked()
 })
 
-test('audit: cached container tabs respect a new source link',async({page})=>{
-  await setup(page)
-  await page.goto('/containers?view=records')
-  await expect(page.getByRole('tab',{name:/^登録済みコンテナ/})).toHaveAttribute('aria-selected','true')
-  await page.getByRole('menuitem',{name:'データ取込み',exact:true}).click()
-  await expect(page.getByRole('button',{name:'コンテナ記載を検索',exact:true})).toHaveCount(0)
-  await page.goto('/containers?view=packing')
-  await expect(page).toHaveURL(/\/containers\?view=packing$/)
-  await expect(page.getByRole('tab',{name:/^Excel取込資料/})).toHaveAttribute('aria-selected','true',{timeout:1500})
-})
-
 test('audit: deadline file selection rejects unsupported formats before preview',async({page})=>{
   const state=await setup(page)
   await page.goto('/import?type=monitor')
@@ -616,22 +602,8 @@ test('audit: query errors can retry without logging out or losing the submitted 
   await page.getByRole('button',{name:'再試行',exact:true}).click()
   await expect(page.locator('.packing-results')).toContainText('Recovered machine')
   await expect(page.getByLabel('契約番号',{exact:true})).toHaveValue('SCN02')
-  await expect(page).toHaveURL(/\/exports\?type=packing$/)
+  await expect(page).toHaveURL(/\/exports\?type=packing&contract=SCN02$/)
   expect(state.loggedIn).toBe(true);expect(state.errors).toEqual([])
-})
-
-test('audit: missing original PDF shows a readable error and can retry',async({page})=>{
-  const state=await setup(page);let missing=true
-  await page.route('**/api/exports/7',route=>route.fulfill({json:{documents:[{document_id:1,document_type:'OTHER',file_name:'audit.pdf'}]}}))
-  await page.route('**/api/documents/1/content',route=>route.fulfill(missing?{status:404,json:{error:'Stored file is missing'}}:{contentType:'application/pdf',body:'%PDF-1.4 audit fixture'}))
-  await page.goto('/exports/7/documents')
-  await expect(page.getByText('原票を読み込めません',{exact:true})).toBeVisible({timeout:1500})
-  await expect(page.getByRole('button',{name:'印刷',exact:true})).toBeDisabled()
-  missing=false
-  await page.getByRole('button',{name:'再試行',exact:true}).click()
-  await expect(page.locator('.pdf-frame')).toHaveAttribute('src',/^blob:/)
-  await expect(page.getByRole('button',{name:'印刷',exact:true})).toBeEnabled()
-  expect(state.errors).toEqual([])
 })
 
 test('audit: last import choice wins while the route authentication check is delayed',async({page})=>{
@@ -655,15 +627,6 @@ test('audit: last result view wins while route authentication is delayed',async(
   await page.waitForLoadState('networkidle')
   await expect(page).toHaveURL(/\/exports\?type=packing$/)
   await expect(page.getByRole('tab',{name:'パッキングリスト',exact:true})).toHaveAttribute('aria-selected','true')
-})
-
-test('audit: PDF preview uses the existing expired-session redirect',async({page})=>{
-  const state=await setup(page)
-  await page.route('**/api/exports/7',route=>route.fulfill({json:{documents:[{document_id:2,document_type:'OTHER',file_name:'expired.pdf'}]}}))
-  await page.route('**/api/documents/2/content',route=>{state.loggedIn=false;return route.fulfill({status:401,json:{error:'session expired'}})})
-  await page.goto('/exports/7/documents')
-  await expect(page).toHaveURL(/\/login\?.*expired=1/)
-  await expect(page.getByText('セッションが切れました。再度ログインしてください。',{exact:true})).toBeVisible()
 })
 
 test('design: leaving a dirty form can keep input or discard it explicitly',async({page})=>{

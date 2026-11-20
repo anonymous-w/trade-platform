@@ -6,17 +6,20 @@
 
 ## 1. 实现范围
 
+> 2026-11-20 更新：旧原型页面（販売管理、コンテナ実績、旧輸出検索、原票プレビュー、限定 CSV 取込）已下线，对应接口返回 404。数据库表保留。
+
 | 模块 | 实现状态 |
 |---|---|
-| Spring Security 登录、会话、CSRF、退出 | 已实现；首个管理员从环境变量初始化 |
-| 輸出管理：查询、分页、CSV导出 | 已实现 |
-| 輸出詳細：设备、包装件、发票、箱型、船期 | 已实现；从关联表实时读取 |
-| 原票プレビュー：PDF预览、下载、打印 | 已实现；已有 PDF 可继续使用，新上传暂时停用 |
-| コンテナ実績：按型号/箱型/依据查询 | 已实现；区分 `PLANNED` / `DOCUMENTED` / `ACTUAL` |
-| データ取込み：包装集计 Excel 原资料、限定 CSV | Excel 支持预览、确认保存和查询；PDF 上传暂时停用 |
-| 販売管理：列表、详情、PDF | **只读基础版**；不包含创建/审批流程 |
-| 5年間監視 | **只读参考列表**，不自动判定监视义务 |
-| 窄屏界面 | 基础响应式适配；没有独立手机 App |
+| Spring Security 登录、会话、CSRF、退出 | 已实现；登录接口在 nginx 按客户端限流 |
+| 輸出管理一覧：インボイス／パッキングリスト | 检索、分页、列排序、CSV／印刷；检索条件・页码・排序保存在网址中 |
+| データ取込み：インボイス集計・パッキングリスト集計・5年間監視（Excel） | 预览 → 确认保存；保存原文件与行级记录 |
+| データ登録：三种手工登记 | 已实现 |
+| 5年間監視記載 | 按**记录上的期限**显示状态（期限超過／30日以内／予定あり／完了），默认最紧急在前；首页「近日期限」；期限前 30 天・7 天及超期时发站内通知。**不判定法律上的监视义务** |
+| 詳細画面「同じ契約番号の資料」 | 契约号完全一致的资料作为参考列出，不推断、不保存关联 |
+| システム管理 | 用户管理、削除済みデータ（复原・完全删除） |
+| 每日备份 | 见 `docs/BACKUP-RESTORE.md` |
+| 窄屏界面 | 响应式适配；手机卡片列表见 `docs/mockups/mobile-card-list.html`（仅示例，未实装） |
+
 
 ## 2. 运行环境
 
@@ -81,10 +84,10 @@ trade-platform-v0.2/
 
 ## 5. 页面操作流程
 
-- **輸出管理**：填写 Invoice No.、设备、型号、客户或日期 → `検索` → `詳細` → 查看包装明细与集装箱来源 → `原票を見る` → 选择 Invoice/Packing List → `ダウンロード` 或 `印刷`。
-- **コンテナ実績**：按设备型号、箱型、证据类别过滤历史记录，然后点击 `詳細` 返回出口主记录。
-- **データ取込み**：管理员可预览并保存包装集计 Excel 原资料；所有登录用户可查询保存记录、原始行号及疑点。PDF 新上传暂停，已有文档仍可查看。旧 CSV 模板入口折叠保留。
-- **販売管理**：只读列表与详情，数据需另行导入；销售审批未实现。
+- **輸出管理一覧**：输入条件 → `検索`；点击列标题排序；网址可直接分享或刷新；`詳細` 查看全部字段和「同じ契約番号の資料」。
+- **データ取込み**：选择类型 → 选择 Excel → `プレビュー` → 确认要确认项 → 保存；`取込み履歴` 中可下载原文件和行级记录。
+- **5年間監視記載**：结果上方可按「期限超過／30日以内」筛选；`詳細` 中每个年度显示记录上的状态。
+
 
 ## 6. 重要的数据约定
 
@@ -99,23 +102,18 @@ trade-platform-v0.2/
 
 | 接口 | 方法 | 功能 |
 |---|---|---|
-| `/api/auth/csrf` | GET | 获取 CSRF token |
-| `/api/auth/login` | POST (form) | 登录 |
-| `/api/auth/me` | GET | 当前用户 |
-| `/api/auth/logout` | POST | 退出 |
-| `/api/exports` | GET | 出口分页查询 |
-| `/api/exports/{id}` | GET | 出口详情及关联对象 |
-| `/api/exports/export.csv` | GET | 导出筛选记录，上限1万行 |
-| `/api/containers` | GET | 集装箱历史查询 |
-| `/api/sales`, `/api/sales/{id}` | GET | 只读销售查询 |
-| `/api/documents` | POST | PDF 上传暂时停止（管理员请求返回 410） |
-| `/api/documents/{id}/content` | GET | 内联 PDF 预览 |
-| `/api/documents/{id}/download` | GET | 下载原始 PDF |
-| `/api/imports/csv` | POST | 管理员导入受限 CSV |
-| `/api/imports/packing/preview` | POST | 管理员预览包装集计 XLSX，不写数据库 |
-| `/api/imports/packing` | POST | 管理员确认保存原资料，需 previewHash、acknowledgeReview |
-| `/api/imports/packing/batches` | GET | 最近 50 个导入批次 |
-| `/api/imports/packing/batches/{id}/rows` | GET | 分页、关键词、要确认项筛选 |
+| `/api/auth/csrf`, `/api/auth/login`, `/api/auth/me`, `/api/auth/logout` | GET/POST | 认证 |
+| `/api/business-exports` | GET | 输出管理一览（`type`、条件、`page`、`sort`、`order`） |
+| `/api/business-exports/details/{kind}/{id}` | GET | 记录详情 |
+| `/api/business-records/...` | GET/PUT/DELETE/POST | 编辑、删除、复原、完全删除、履历 |
+| `/api/related-records?contract=&kind=&id=` | GET | 契约号完全一致的资料（参考） |
+| `/api/imports/{invoices,packing,deadlines}/...` | GET/POST | Excel 预览・保存・履历・原文件 |
+| `/api/manual-registrations`, `/api/export-registrations` | POST/GET/PUT | 手工登记 |
+| `/api/deadlines` | GET | 监视一览（条件、`status`、`sort`、`order`） |
+| `/api/deadlines/{id}` | GET | 监视详情（含 `today`） |
+| `/api/deadlines/upcoming` | GET | 首页近日期限（期限超過・30日以内） |
+| `/api/notifications/...` | GET/POST/DELETE | 站内通知 |
+| `/api/admin/users/...` | GET/POST/PUT | 用户管理（管理员） |
 
 ## 8. 测试与上线前检查
 

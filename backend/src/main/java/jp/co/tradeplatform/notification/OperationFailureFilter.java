@@ -16,11 +16,11 @@ public class OperationFailureFilter extends OncePerRequestFilter {
   @Override protected void doFilterInternal(HttpServletRequest request,HttpServletResponse response,FilterChain chain) throws ServletException,IOException {
     var actor=request.getUserPrincipal();String path=request.getRequestURI();
     boolean observed=actor!=null && request.getMethod().equals("POST") &&
-      Set.of("/api/imports/packing/preview","/api/imports/packing","/api/imports/csv","/api/documents","/api/imports/deadlines/preview","/api/imports/deadlines").contains(path);
+      Set.of("/api/imports/packing/preview","/api/imports/packing","/api/imports/invoices/preview","/api/imports/invoices","/api/imports/deadlines/preview","/api/imports/deadlines").contains(path);
     String key="failure:"+UUID.randomUUID();
     try {chain.doFilter(request,response);} finally {
       if(observed && response.getStatus()>=400 && response.getStatus()!=401 && response.getStatus()!=403){
-        String operation=path.endsWith("preview")?"プレビュー":path.equals("/api/documents")?"アップロード":"取込み";
+        String operation=path.endsWith("preview")?"プレビュー":"取込み";
         String name=NotificationService.fileName((String)request.getAttribute("notification.fileName"));
         try {notifications.record(actor.getName(),key,NotificationService.Type.OPERATION_FAILED,
           name+" の"+operation+"に失敗しました。画面のエラー内容・ファイル形式を確認してください。");}

@@ -1,0 +1,276 @@
+import { test, expect, type Page } from '@playwright/test';
+
+// Transport fixtures only: the production UI always reads the real API.
+async function setup(page: Page) {
+  const requests: URL[] = [];
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.route('**/api/**', async route => {
+    const url = new URL(route.request().url());
+    if (!url.pathname.startsWith('/api/')) return route.continue();
+    requests.push(url);
+    const path = url.pathname;
+    if (path === '/api/auth/me')
+      return route.fulfill({ json: { username: 'tester', roles: ['ROLE_ADMIN'], permissions: ['DATA_IMPORT'] } });
+    if (path === '/api/auth/csrf') return route.fulfill({ json: { token: 'test-token' } });
+    if (path.startsWith('/api/notifications'))
+      return route.fulfill({ json: { rows: [], unreadCount: 0, readCount: 0, hasMore: false } });
+    if (path === '/api/business-exports') {
+      const page = Number(url.searchParams.get('page') || 0);
+      return route.fulfill({
+        json: {
+          rows: Array.from({ length: 20 }, (_, i) => ({
+            kind: 'invoice-source',
+            record_id: page * 20 + i + 1,
+            contract_no: 'SCN0' + i,
+            equipment_name: 'Machine ' + i,
+            quantity: String(i),
+            line_amount: String(i * 10)
+          })),
+          total: 45,
+          summaries: []
+        }
+      });
+    }
+    if (path === '/api/deadlines/upcoming')
+      return route.fulfill({
+        json: {
+          today: '2026-11-20',
+          windowDays: 30,
+          overdue: 1,
+          soon: 1,
+          rows: [
+            {
+              permit_id: 4,
+              contract_no: 'SDK117',
+              product_name: 'Lathe',
+              export_permit_no: 'P-4',
+              year_no: 1,
+              due_date: '2025-12-31',
+              days_left: -324,
+              deadline_status: 'OVERDUE'
+            },
+            {
+              permit_id: 3,
+              contract_no: 'SDK112',
+              product_name: 'Mill',
+              export_permit_no: 'P-3',
+              year_no: 2,
+              due_date: '2026-12-10',
+              days_left: 20,
+              deadline_status: 'SOON'
+            }
+          ]
+        }
+      });
+    if (path === '/api/deadlines')
+      return route.fulfill({
+        json: {
+          today: '2026-11-20',
+          total: 2,
+          rows: [
+            {
+              permit_id: 4,
+              contract_no: 'SDK117',
+              product_name: 'Lathe',
+              model_no: 'L-1',
+              deadline_status: 'OVERDUE',
+              next_due_date: '2025-12-31',
+              next_due_year: 1,
+              days_left: -324,
+              years_json: '[]'
+            },
+            {
+              permit_id: 3,
+              contract_no: 'SDK112',
+              product_name: 'Mill',
+              model_no: 'M-1',
+              deadline_status: 'SOON',
+              next_due_date: '2026-12-10',
+              next_due_year: 2,
+              days_left: 20,
+              years_json: '[]'
+            }
+          ]
+        }
+      });
+    if (/^\/api\/deadlines\/\d+$/.test(path))
+      return route.fulfill({
+        json: {
+          today: '2026-11-20',
+          soonDays: 30,
+          canEdit: true,
+          record: { permit_id: 4, version: 1, contract_no: 'SDK117', product_name: 'Lathe', source_data: {} },
+          attachments: [],
+          years: [
+            { year_no: 1, source_due_date: '2025-12-31', source_completed_date: null },
+            { year_no: 2, source_due_date: '2026-12-10', source_completed_date: null },
+            { year_no: 3, source_due_date: '2027-12-31', source_completed_date: null },
+            { year_no: 4, source_due_date: '2028-12-31', manual_completed_date: '2026-01-05' }
+          ]
+        }
+      });
+    if (path.startsWith('/api/business-exports/details/'))
+      return route.fulfill({
+        json: {
+          kind: 'invoice-source',
+          view: 'invoice',
+          canEdit: false,
+          sections: [],
+          record: { record_id: 1, record_version: 1, contract_no: 'SCN00', equipment_name: 'Machine 0' }
+        }
+      });
+    if (path === '/api/related-records')
+      return route.fulfill({
+        json: {
+          contractNo: url.searchParams.get('contract'),
+          shown: 5,
+          groups: [
+            {
+              key: 'invoice',
+              label: 'インボイス',
+              total: 7,
+              rows: [{ kind: 'invoice-source', id: 21, title: 'Lathe', model: 'L-1', detail: 'Maker' }]
+            },
+            {
+              key: 'packing',
+              label: 'パッキングリスト',
+              total: 1,
+              rows: [{ kind: 'registration', id: 5, title: 'Lathe body', model: 'L-1', detail: 'Body' }]
+            },
+            { key: 'monitor', label: '5年間監視', total: 0, rows: [] }
+          ]
+        }
+      });
+    return route.fulfill({ json: { rows: [], total: 0 } });
+  });
+  return { requests, errors };
+}
+const calls = (requests: URL[], path: string) => requests.filter(u => u.pathname === '/api' + path);
+
+test('export list conditions, page and sort live in the URL and survive reload and back navigation', async ({
+  page
+}) => {
+  const { requests, errors } = await setup(page);
+  await page.goto('/exports');
+  await page.getByLabel('契約番号', { exact: true }).fill('SCN0');
+  await page.getByRole('button', { name: '検索', exact: true }).click();
+  await expect(page).toHaveURL(/\/exports\?type=invoice&contract=SCN0$/);
+  await page.locator('.el-pager li').filter({ hasText: '2' }).click();
+  await expect(page).toHaveURL(/contract=SCN0&page=2$/);
+  await page
+    .getByRole('columnheader', { name: /^明細金額/ })
+    .locator('.cell')
+    .click({ position: { x: 8, y: 8 } });
+  await expect(page).toHaveURL(/contract=SCN0&sort=amount&order=asc$/);
+  expect(calls(requests, '/business-exports').at(-1)!.searchParams.get('sort')).toBe('amount');
+  expect(calls(requests, '/business-exports').at(-1)!.searchParams.get('page')).toBe('0');
+  await page.reload();
+  await expect(page.getByLabel('契約番号', { exact: true })).toHaveValue('SCN0');
+  expect(calls(requests, '/business-exports').at(-1)!.searchParams.get('contract')).toBe('SCN0');
+  expect(calls(requests, '/business-exports').at(-1)!.searchParams.get('order')).toBe('asc');
+  // Search, paging and sorting replace the history entry; leaving for a detail and going back restores the list.
+  await page.getByRole('button', { name: '詳細', exact: true }).first().click();
+  await expect(page).toHaveURL(/\/exports\/results\/invoice-source\/\d+$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/contract=SCN0&sort=amount&order=asc$/);
+  await expect(page.getByLabel('契約番号', { exact: true })).toHaveValue('SCN0');
+  // A shared link opens exactly that list.
+  await page.goto('/exports?type=packing&model=M-9');
+  await expect(page.getByLabel('型番', { exact: true })).toHaveValue('M-9');
+  expect(calls(requests, '/business-exports').at(-1)!.searchParams.get('type')).toBe('packing');
+  expect(errors).toEqual([]);
+});
+
+test('query-only changes on the same list do not re-check the session', async ({ page }) => {
+  const { requests, errors } = await setup(page);
+  await page.goto('/exports');
+  await expect(page.locator('.invoice-results')).toContainText('Machine 0');
+  const before = calls(requests, '/auth/me').length;
+  await page.getByLabel('契約番号', { exact: true }).fill('SCN');
+  await page.getByRole('button', { name: '検索', exact: true }).click();
+  await page.getByRole('tab', { name: 'パッキングリスト', exact: true }).click();
+  await expect(page).toHaveURL(/type=packing/);
+  expect(calls(requests, '/auth/me')).toHaveLength(before);
+  await page.getByRole('menuitem', { name: 'データ取込み', exact: true }).click();
+  await expect.poll(() => calls(requests, '/auth/me').length).toBe(before + 1);
+  expect(errors).toEqual([]);
+});
+
+test('monitor list shows recorded-deadline status, filters by it and keeps the filter in the URL', async ({ page }) => {
+  const { requests, errors } = await setup(page);
+  await page.goto('/monitor');
+  const table = page.locator('.el-table').first();
+  await expect(table.getByRole('row').nth(1)).toContainText('期限超過');
+  await expect(table.getByRole('row').nth(1)).toContainText('2025-12-31（1年目）');
+  await expect(table.getByRole('row').nth(1)).toContainText('324日超過');
+  await expect(table.getByRole('row').nth(2)).toContainText('30日以内');
+  await expect(table.getByRole('row').nth(2)).toContainText('あと20日');
+  await expect(page.getByText('監視義務の判定ではありません', { exact: false })).toBeVisible();
+  // The four search conditions agreed on 2026-11-19 are unchanged; the status filter belongs to the results.
+  await expect(page.locator('.monitor-search .el-form-item__label')).toHaveText([
+    '契約番号',
+    '輸出許可番号',
+    '商品名',
+    '型番'
+  ]);
+  await page.getByRole('radio', { name: '期限超過', exact: true }).click({ force: true });
+  await expect(page).toHaveURL(/\/monitor\?status=OVERDUE$/);
+  expect(calls(requests, '/deadlines').at(-1)!.searchParams.get('status')).toBe('OVERDUE');
+  await page.reload();
+  await expect(page.getByRole('radio', { name: '期限超過', exact: true })).toBeChecked();
+  expect(calls(requests, '/deadlines').at(-1)!.searchParams.get('status')).toBe('OVERDUE');
+  await page
+    .getByRole('columnheader', { name: /^有効期限/ })
+    .locator('.cell')
+    .click({ position: { x: 8, y: 8 } });
+  await expect(page).toHaveURL(/status=OVERDUE&sort=validUntil&order=asc$/);
+  expect(errors).toEqual([]);
+});
+
+test('home shows overdue and due-soon records with links into the monitor list', async ({ page }) => {
+  const { errors } = await setup(page);
+  await page.goto('/home');
+  const block = page.locator('.upcoming-deadlines');
+  await expect(block.getByRole('heading', { name: /近日期限/ })).toBeVisible();
+  await expect(block.getByRole('link', { name: /期限超過 1 件/ })).toHaveAttribute('href', '/monitor?status=OVERDUE');
+  await expect(block.getByRole('link', { name: /30日以内 1 件/ })).toHaveAttribute('href', '/monitor?status=SOON');
+  await expect(block.locator('.upcoming-item').first()).toContainText('SDK117');
+  await expect(block.locator('.upcoming-item').first()).toContainText('324日超過');
+  await block.locator('.upcoming-item').first().click();
+  await expect(page).toHaveURL(/\/monitor\/4$/);
+  for (const width of [390, 320]) {
+    await page.goto('/home');
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page.locator('.upcoming-deadlines')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('monitor detail shows each year status and records with the same contract number', async ({ page }) => {
+  const { requests, errors } = await setup(page);
+  await page.goto('/monitor/4');
+  const years = page.locator('.el-table').filter({ hasText: '年目' }).first();
+  await expect(years.getByRole('row').nth(1)).toContainText('期限超過');
+  await expect(years.getByRole('row').nth(2)).toContainText('30日以内');
+  await expect(years.getByRole('row').nth(3)).toContainText('予定あり');
+  await expect(years.getByRole('row').nth(4)).toContainText('完了');
+  const related = page.locator('.related-records');
+  await expect(related.getByRole('heading', { name: '同じ契約番号の資料' })).toBeVisible();
+  await expect(related).toContainText('関連付けは確認していません');
+  const lookup = calls(requests, '/related-records').at(-1)!;
+  expect([lookup.searchParams.get('contract'), lookup.searchParams.get('kind'), lookup.searchParams.get('id')]).toEqual(
+    ['SDK117', 'deadline', '4']
+  );
+  await expect(related.getByRole('link', { name: '一覧で見る（7 件）' })).toHaveAttribute(
+    'href',
+    '/exports?type=invoice&contract=SDK117'
+  );
+  await expect(related.getByRole('link', { name: /Lathe body/ })).toHaveAttribute(
+    'href',
+    '/exports/results/registration/5'
+  );
+  await expect(related.getByText('該当なし')).toBeVisible();
+  expect(errors).toEqual([]);
+});

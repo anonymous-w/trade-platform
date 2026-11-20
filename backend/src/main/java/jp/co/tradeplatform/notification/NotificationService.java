@@ -6,7 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class NotificationService {
-  public enum Type { FILE_UPLOAD, DATA_IMPORT, DATA_UPDATE, DATA_DELETE, OPERATION_FAILED }
+  public enum Type { FILE_UPLOAD, DATA_IMPORT, DATA_UPDATE, DATA_DELETE, OPERATION_FAILED, DEADLINE }
   private final JdbcTemplate db;
   public NotificationService(JdbcTemplate db){this.db=db;}
   // Joins the caller's business transaction. One recipient/event key can be stored only once.

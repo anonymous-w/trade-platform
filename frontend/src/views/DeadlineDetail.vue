@@ -8,15 +8,19 @@ import { displayValue } from '../api/display';
 import { usePageNavigation } from '../composables/pageNavigation';
 import RecordActions from '../components/RecordActions.vue';
 import { ElMessage } from 'element-plus';
+import RelatedRecords from '../components/RelatedRecords.vue';
+import { daysText, deadlineLabel, deadlineTagTypes, yearDaysLeft, yearStatus } from '../deadlineStatus';
 const detailColumns = useDetailColumns();
-const props = defineProps<{ mode: 'sales' | 'monitor' }>(),
-  route = useRoute(),
+const route = useRoute(),
   router = useRouter(),
   { listTarget, returningToDeleted } = usePageNavigation();
 const data = ref<any>(null),
   busy = ref(false),
   error = ref('');
 const fromRegistration = computed(() => route.query.from === 'registration');
+// Reminder status of one yearly record from its recorded dates and the server's business date.
+const statusOf = (row: any) =>
+  yearStatus(row.source_due_date, row.manual_completed_date || row.source_completed_date, data.value.today);
 const record = computed(() => data.value?.record || {}),
   source = computed(() => record.value.source_data || {});
 async function load() {
@@ -110,8 +114,17 @@ onMounted(load);
                 displayValue(s.row.manual_completed_date || s.row.source_completed_date)
               }}</template></el-table-column
             >
-            <el-table-column label="状態" min-width="95"
-              ><template #default="s">{{ displayValue(s.row.manual_status) }}</template></el-table-column
+            <el-table-column label="状態（記録上の期限）" min-width="150"
+              ><template #default="s"
+                ><el-tag v-if="statusOf(s.row) !== 'NONE'" :type="deadlineTagTypes[statusOf(s.row)]" size="small">{{
+                  deadlineLabel(statusOf(s.row))
+                }}</el-tag
+                ><span v-else>—</span>
+                <div v-if="['OVERDUE', 'SOON'].includes(statusOf(s.row))" class="year-days">
+                  {{ daysText(yearDaysLeft(s.row.source_due_date, data.today)) }}
+                </div>
+                <div v-if="s.row.manual_status" class="year-days">手動状態：{{ s.row.manual_status }}</div></template
+              ></el-table-column
             >
             <el-table-column label="記録・補足" min-width="240"
               ><template #default="s"
@@ -126,6 +139,12 @@ onMounted(load);
         <header class="panel-heading">条件内容</header>
         <div class="panel-body preserve">{{ displayValue(record.conditions_text) }}</div>
       </section>
+      <RelatedRecords
+        v-if="!record.deleted_at"
+        :contract="record.contract_no"
+        kind="deadline"
+        :id="String(route.params.id)"
+      />
       <section class="panel">
         <header class="panel-heading">資料・登録情報</header>
         <div class="panel-body">
@@ -175,6 +194,11 @@ onMounted(load);
   </div>
 </template>
 <style scoped>
+.year-days {
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  color: var(--app-secondary);
+}
 .deadline-detail {
   min-width: 0;
 }

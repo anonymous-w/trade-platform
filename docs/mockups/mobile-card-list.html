@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>スマホ用カード一覧（見本）</title>
+<style>
+:root{--font:"Segoe UI","Meiryo","Hiragino Sans","Yu Gothic UI","Noto Sans CJK JP",system-ui,sans-serif;--text:#293241;--secondary:#566171;--muted:#667085;--primary:#3566b0;--brand:#202d40;--brand-text:#cbd5e3;--bg:#f4f5f7;--surface:#fff;--tint:#f5f7fa;--border:#e1e5eb;--divider:#eceff3;--danger:#c45656;--danger-bg:#fef0f0;--warn:#b07a1d;--warn-bg:#fdf6ec;--ok:#3f8f4f;--ok-bg:#f0f9eb;--info-bg:#f4f4f5}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--font);color:var(--text);background:var(--bg);font-size:15px;line-height:1.6}
+.note{max-width:420px;margin:0 auto;padding:12px 16px;font-size:12px;color:var(--muted)}
+.phone{max-width:420px;margin:0 auto 32px;background:var(--bg);min-height:100vh;position:relative;padding-bottom:84px}
+.topbar{display:flex;align-items:center;gap:10px;padding:12px 16px;background:var(--brand);color:#fff}
+.topbar b{flex:1;font-size:15px}
+.avatar{width:30px;height:30px;border-radius:50%;background:#3d4e67;display:grid;place-items:center;font-size:12px}
+.logout{border:1px solid #61728b;border-radius:8px;padding:4px 10px;font-size:13px}
+.content{padding:16px}
+.crumb{font-size:12px;color:var(--secondary)}
+h1{margin:6px 0 14px;font-size:21px;display:flex;align-items:center;justify-content:space-between}
+h1 .ghost{font-size:12px;font-weight:400;border:1px solid var(--border);border-radius:8px;padding:4px 10px;background:#fff;color:var(--secondary)}
+.search{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:12px;font-weight:600;color:var(--brand)}
+.badge{font-size:11px;font-weight:500;padding:1px 8px;border-radius:999px;background:#edf2fa;color:var(--primary)}
+.search .chev{margin-left:auto;color:var(--secondary)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 10px}
+.tabs{display:flex;gap:18px;font-size:14px}
+.tabs span{padding-bottom:6px;color:var(--muted)}
+.tabs .on{color:var(--brand);font-weight:600;border-bottom:2px solid var(--brand)}
+.count{font-size:13px;color:var(--secondary)}
+.count b{color:var(--text);font-size:15px}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;font-size:12px;background:#fff}
+.seg span{padding:4px 10px}
+.seg .on{background:var(--primary);color:#fff}
+.tools{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--secondary);margin-bottom:10px}
+.tools .btns span{border:1px solid var(--border);border-radius:8px;padding:4px 10px;background:#fff;margin-left:6px}
+.card{display:grid;grid-template-columns:22px 1fr;gap:4px 10px;background:#fff;border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:10px;position:relative}
+.card.sel{border-color:#a2b8da;background:#f8fbff}
+.check{width:16px;height:16px;border:1px solid #c0c4cc;border-radius:4px;margin-top:3px}
+.card.sel .check{background:var(--primary);border-color:var(--primary);box-shadow:inset 0 0 0 3px #fff}
+.row1{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.contract{font-weight:700;font-size:15px}
+.qty{font-size:13px;color:var(--secondary);white-space:nowrap}
+.title{grid-column:2;font-size:14px;font-weight:500;line-height:1.5}
+.title small{display:block;font-size:12px;font-weight:400;color:var(--muted)}
+.meta{grid-column:2;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--secondary)}
+.meta b{font-weight:500;color:var(--text)}
+.foot{grid-column:2;display:flex;align-items:center;justify-content:space-between;margin-top:4px;padding-top:8px;border-top:1px solid var(--divider);font-size:12px;color:var(--muted)}
+.foot .go{color:var(--primary);font-weight:500;font-size:13px}
+.tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:4px;font-weight:500}
+.tag.over{background:var(--danger-bg);color:var(--danger)}
+.tag.soon{background:var(--warn-bg);color:var(--warn)}
+.tag.plan{background:var(--info-bg);color:var(--secondary)}
+.tag.done{background:var(--ok-bg);color:var(--ok)}
+.due{grid-column:2;display:flex;align-items:baseline;gap:8px;font-size:13px}
+.due .days{font-weight:600}
+.due .days.over{color:var(--danger)}
+.due .days.soon{color:var(--warn)}
+.pager{display:flex;justify-content:center;gap:6px;font-size:13px;margin:6px 0 4px}
+.pager span{min-width:28px;text-align:center;padding:3px 0;border-radius:6px}
+.pager .on{background:var(--primary);color:#fff}
+.nav{position:absolute;left:0;right:0;bottom:0;display:flex;background:#fff;border-top:1px solid var(--border)}
+.nav span{flex:1;text-align:center;font-size:11px;padding:12px 2px;color:var(--secondary)}
+.nav .on{color:var(--primary);box-shadow:inset 0 2px var(--primary);background:#edf2fa}
+.section-label{max-width:420px;margin:24px auto 8px;padding:0 16px;font-weight:700;color:var(--brand)}
+</style>
+</head>
+<body>
+<p class="note">見本（モックアップ）：スマホ幅（390px）で一覧を「カード」表示にした場合のイメージです。データは架空のサンプルです。タップで詳細、左のチェックでCSV・印刷の対象を選択します。表示は上部の「カード／表」で切り替えられる想定です。</p>
+
+<div class="section-label">① 輸出管理一覧（インボイス）</div>
+<div class="phone" id="exports">
+  <div class="topbar"><b>輸出管理システム</b><span>🔔</span><span class="avatar">L</span><span class="logout">ログアウト</span></div>
+  <div class="content">
+    <div class="crumb">ホーム / 輸出管理一覧</div>
+    <h1>輸出管理一覧 <span class="ghost">🗑 削除済みデータ</span></h1>
+    <div class="search">検索条件 <span class="badge">1件指定中</span><span class="chev">⌄</span></div>
+    <div class="bar">
+      <div class="tabs"><span class="on">インボイス</span><span>パッキングリスト</span></div>
+      <div class="seg"><span class="on">カード</span><span>表</span></div>
+    </div>
+    <div class="tools"><span><b style="color:var(--text)">48</b> 行 ・ 1件選択</span><span class="btns"><span>CSV出力</span><span>一覧印刷</span></span></div>
+
+    <div class="card sel">
+      <span class="check"></span>
+      <div class="row1"><span class="contract">SMP-001</span><span class="qty">1 セット</span></div>
+      <div class="title">平面研削盤<small>Surface Grinding Machine</small></div>
+      <div class="meta"><span>型番 <b>SG-500 (S/N: 1021)</b></span><span>メーカー <b>サンプル工機</b></span></div>
+      <div class="meta"><span>製造 <b>2015</b></span><span>明細金額 <b>¥3,200,000</b></span></div>
+      <div class="foot"><span>Excel取込 ・ 行 12</span><span class="go">詳細 ›</span></div>
+    </div>
+    <div class="card">
+      <span class="check"></span>
+      <div class="row1"><span class="contract">SMP-001</span><span class="qty">2 セット</span></div>
+      <div class="title">立形マシニングセンタ<small>Vertical Machining Center</small></div>
+      <div class="meta"><span>型番 <b>VM-850</b></span><span>メーカー <b>テスト精機</b></span></div>
+      <div class="meta"><span>製造 <b>2018</b></span><span>明細金額 <b>¥8,400,000</b></span></div>
+      <div class="foot"><span>Excel取込 ・ 行 13</span><span class="go">詳細 ›</span></div>
+    </div>
+    <div class="card">
+      <span class="check"></span>
+      <div class="row1"><span class="contract">SMP-002</span><span class="qty">1 セット</span></div>
+      <div class="title">ワイヤ放電加工機<small>Wire EDM</small></div>
+      <div class="meta"><span>型番 <b>WE-35 (Order no: 1840)</b></span><span>メーカー <b>見本電機</b></span></div>
+      <div class="meta"><span>製造 <b>2020</b></span><span>明細金額 <b>—</b></span></div>
+      <div class="foot"><span><span class="tag plan">手入力</span></span><span class="go">詳細 ›</span></div>
+    </div>
+    <div class="pager"><span>‹</span><span class="on">1</span><span>2</span><span>3</span><span>›</span></div>
+  </div>
+  <div class="nav"><span class="on">輸出管理一覧</span><span>データ取込み</span><span>データ登録</span><span>5年間監視記載</span></div>
+</div>
+
+<div class="section-label">② 5年間監視記載</div>
+<div class="phone" id="monitor">
+  <div class="topbar"><b>輸出管理システム</b><span>🔔</span><span class="avatar">L</span><span class="logout">ログアウト</span></div>
+  <div class="content">
+    <div class="crumb">ホーム / 5年間監視記載</div>
+    <h1>5年間監視記載 <span class="ghost">🗑 削除済みデータ</span></h1>
+    <div class="search">検索条件<span class="chev">⌄</span></div>
+    <div class="bar">
+      <span class="count">検索結果 <b>3</b> 件</span>
+      <div class="seg"><span class="on">すべて</span><span>期限超過</span><span>30日以内</span></div>
+    </div>
+
+    <div class="card">
+      <span class="check"></span>
+      <div class="row1"><span class="contract">SMP-117</span><span class="tag over">期限超過</span></div>
+      <div class="due">次の期限 <b>2025-12-31</b>（1年目）<span class="days over">324日超過</span></div>
+      <div class="title">NC旋盤<small>型番 TL-20 (S/N: 0815)</small></div>
+      <div class="meta"><span>輸出許可番号 <b>P-24-0117</b></span><span>担当 <b>佐藤</b></span></div>
+      <div class="foot"><span>有効期限 2025-06-12</span><span class="go">詳細 ›</span></div>
+    </div>
+    <div class="card">
+      <span class="check"></span>
+      <div class="row1"><span class="contract">SMP-112</span><span class="tag soon">30日以内</span></div>
+      <div class="due">次の期限 <b>2026-12-10</b>（2年目）<span class="days soon">あと20日</span></div>
+      <div class="title">5軸マシニングセンタ<small>型番 VP-600 (S/N: 3451)</small></div>
+      <div class="meta"><span>輸出許可番号 <b>P-23-0112</b></span><span>担当 <b>鈴木</b></span></div>
+      <div class="foot"><span>有効期限 2024-07-05</span><span class="go">詳細 ›</span></div>
+    </div>
+    <div class="card">
+      <span class="check"></span>
+      <div class="row1"><span class="contract">SMP-120</span><span class="tag plan">予定あり</span></div>
+      <div class="due">次の期限 <b>2027-03-31</b>（3年目）<span class="days">あと131日</span></div>
+      <div class="title">歯車測定機<small>型番 GM-60</small></div>
+      <div class="meta"><span>輸出許可番号 <b>P-22-0120</b></span><span>担当 <b>田中</b></span></div>
+      <div class="foot"><span>1・2年目 完了</span><span class="go">詳細 ›</span></div>
+    </div>
+  </div>
+  <div class="nav"><span>輸出管理一覧</span><span>データ取込み</span><span>データ登録</span><span class="on">5年間監視記載</span></div>
+</div>
+</body>
+</html>

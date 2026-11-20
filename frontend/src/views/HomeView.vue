@@ -3,6 +3,7 @@ import { businessModules, preloadBusinessPage } from '../businessModules';
 import { adminModules } from '../adminModules';
 import { user } from '../api/http';
 import BusinessIcon from '../components/BusinessIcon.vue';
+import UpcomingDeadlines from '../components/UpcomingDeadlines.vue';
 </script>
 <template>
   <div class="business-home">
@@ -38,6 +39,7 @@ import BusinessIcon from '../components/BusinessIcon.vue';
         <path d="m272 49 6 5 10-11" stroke="#6b87b1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
       </svg>
     </header>
+    <UpcomingDeadlines />
     <nav class="business-cards" aria-label="業務メニュー">
       <router-link
         v-for="module in businessModules"

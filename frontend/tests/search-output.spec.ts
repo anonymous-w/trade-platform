@@ -23,7 +23,7 @@ test('selected export persists across pages and fetches fresh matching records w
  expect(requests.filter(r=>r.export)).toHaveLength(3)
  await page.getByLabel('契約番号',{exact:true}).fill('SCN');await page.getByRole('button',{name:'検索',exact:true}).click();await expect(page.locator('.output-selection')).toContainText('0 件選択')
 })
-for(const path of ['/exports','/exports?type=invoice','/monitor','/exports/records','/sales?tab=orders','/containers?tab=records'])test('query rows toggle and all-result exclusions stay synchronized: '+path,async({page})=>{
+for(const path of ['/exports','/exports?type=invoice','/monitor'])test('query rows toggle and all-result exclusions stay synchronized: '+path,async({page})=>{
  await setup(page);await page.goto(path)
  if(path.startsWith('/sales'))await page.getByRole('tab',{name:'既存受注・販売',exact:true}).click()
  if(path.startsWith('/containers')){const tab=page.getByRole('tab',{name:'登録済みコンテナ',exact:false});if(await tab.count())await tab.click()}
@@ -47,7 +47,7 @@ test('query text selection and detail buttons do not change the checked dataset'
  await text.dblclick({position:{x:12,y:10}});await expect(checkbox).not.toBeChecked();await page.evaluate(()=>window.getSelection()?.removeAllRanges())
  await row.locator('td').nth(1).click();await expect(checkbox).toBeChecked();await row.getByRole('button',{name:'詳細',exact:true}).click();await expect(page).toHaveURL(/\/exports\/results\/source\/1$/);await page.getByRole('button',{name:'一覧に戻る',exact:true}).click();await expect(checkbox).toBeChecked();await expect(page.locator('.output-selection')).toContainText('1 件選択')
 })
-for(const path of ['/exports','/exports?type=invoice','/monitor','/exports/records','/sales?tab=orders','/containers?tab=records'])test('all matching pages export rather than the current page: '+path,async({page})=>{
+for(const path of ['/exports','/exports?type=invoice','/monitor'])test('all matching pages export rather than the current page: '+path,async({page})=>{
  const requests=await setup(page);await page.goto(path)
  if(path.startsWith('/sales'))await page.getByRole('tab',{name:'既存受注・販売',exact:true}).click()
  if(path.startsWith('/containers')){const tab=page.getByRole('tab',{name:'登録済みコンテナ',exact:false});if(await tab.count())await tab.click()}

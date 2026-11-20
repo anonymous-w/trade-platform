@@ -14,9 +14,6 @@ import type { RouteLocationNormalizedLoaded } from 'vue-router';
 
 export const modules: Record<string, string> = {
   '/exports': '輸出管理一覧',
-  '/exports/records': '登録済み輸出（従来検索）',
-  '/sales': '販売管理',
-  '/containers': 'コンテナ実績',
   '/registration': 'データ登録',
   '/import': 'データ取込み',
   '/monitor': '5年間監視記載',
