@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import DeadlineImportPanel from '../components/DeadlineImportPanel.vue';
 import PackingImportPanel from '../components/PackingImportPanel.vue';
 import WorkbookSourceImportPanel from '../components/WorkbookSourceImportPanel.vue';
-import DetailPageActions from '../components/DetailPageActions.vue';
+import PageBottomBar from '../components/PageBottomBar.vue';
 import BackButton from '../components/BackButton.vue';
 type ImportType = 'packing' | 'invoice' | 'monitor';
 const route = useRoute(),
@@ -29,7 +29,6 @@ watch(type, value => {
 });
 </script>
 <template>
-  <DetailPageActions><BackButton @click="router.push('/home')" /></DetailPageActions>
   <div class="import-type-switch">
     <el-radio-group v-model="type" aria-label="取込みデータの種類"
       ><el-radio-button value="invoice">インボイス集計</el-radio-button
@@ -40,6 +39,9 @@ watch(type, value => {
   <div v-if="visited.packing" v-show="type === 'packing'"><PackingImportPanel /></div>
   <div v-if="visited.invoice" v-show="type === 'invoice'"><WorkbookSourceImportPanel kind="invoice" /></div>
   <div v-if="visited.monitor" v-show="type === 'monitor'"><DeadlineImportPanel /></div>
+  <PageBottomBar
+    ><template #back><BackButton @click="router.push('/home')" /></template
+  ></PageBottomBar>
 </template>
 <style scoped>
 .import-type-switch {

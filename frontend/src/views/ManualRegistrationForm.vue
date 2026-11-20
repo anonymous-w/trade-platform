@@ -7,7 +7,6 @@ import { emptyManual, manualGroups, type ManualType } from '../manualRegistratio
 import { multiplyAmounts } from '../decimalAmount';
 import { useUnsavedChanges } from '../composables/unsavedChanges';
 import { businessToday } from '../deadlineStatus';
-import DetailPageActions from '../components/DetailPageActions.vue';
 import BackButton from '../components/BackButton.vue';
 const props = defineProps<{ kind: ManualType }>(),
   router = useRouter(),
@@ -169,8 +168,8 @@ function clear() {
       </div>
     </section>
   </el-form>
-  <DetailPageActions><BackButton :disabled="busy" @click="router.push('/home')" /></DetailPageActions>
   <div class="manual-registration-actions">
+    <BackButton :disabled="busy" @click="router.push('/home')" />
     <div>
       <span v-if="dirty" class="manual-unsaved" role="status">未保存</span
       ><el-button class="clear-button" :disabled="busy || !canWrite" @click="clear">クリア</el-button

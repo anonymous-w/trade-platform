@@ -34,9 +34,9 @@ test('editing a record from an export query still returns to that query and pagi
  await page.getByRole('button',{name:'一覧に戻る',exact:true}).click();await expect(page).toHaveURL(/\/exports\?type=invoice&contract=C-LIST&page=2$/);await expect(page.getByLabel('契約番号',{exact:true})).toHaveValue('C-LIST');await expect(page.locator('.el-pager .is-active')).toHaveText('2')
 })
 
-test('list return stays at the upper right before editing, after cancelling, and after saving',async({page})=>{
+test('list return stays at the bottom left before editing, after cancelling, and after saving',async({page})=>{
  const state=await setup(page)
- async function left(){const button=page.getByRole('button',{name:'一覧に戻る',exact:true});await expect(button).toBeVisible();const bounds=await button.boundingBox(),header=await page.locator('.page-heading-row').boundingBox();expect(Math.abs(bounds!.x+bounds!.width-header!.x-header!.width)).toBeLessThan(2);expect(bounds!.y).toBeLessThan(header!.y+header!.height)}
+ async function left(){const bar=page.locator('.page-bottom-bar'),button=bar.getByRole('button',{name:'一覧に戻る',exact:true});await expect(button).toBeVisible();const bounds=await button.boundingBox(),box=await bar.boundingBox(),header=await page.locator('.page-heading-row').boundingBox();expect(bounds!.x-box!.x).toBeLessThan(24);expect(box!.y).toBeGreaterThan(header!.y+header!.height)}
  for(const width of [1920,1024,390,320]){
   await page.setViewportSize({width,height:1000});await page.goto('/exports/results/registration/31');await left();await page.getByRole('button',{name:'編集',exact:true}).click();await expect(page).toHaveURL(/\/registrations\/31\/edit$/);await page.getByRole('button',{name:'戻る',exact:true}).click();await expect(page).toHaveURL(/\/registrations\/31$/);await left();await page.reload();await left()
  }

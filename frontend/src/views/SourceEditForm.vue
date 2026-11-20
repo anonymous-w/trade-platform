@@ -6,7 +6,7 @@ import { api, errorMessage, user, canImportData } from '../api/http';
 import { useUnsavedChanges } from '../composables/unsavedChanges';
 import { multiplyAmounts } from '../decimalAmount';
 import { businessToday } from '../deadlineStatus';
-import DetailPageActions from '../components/DetailPageActions.vue';
+import PageBottomBar from '../components/PageBottomBar.vue';
 import BackButton from '../components/BackButton.vue';
 const route = useRoute(),
   router = useRouter(),
@@ -181,8 +181,8 @@ onMounted(load);
         ></el-form>
       </div></section
   ></template>
-  <DetailPageActions><BackButton :disabled="busy" @click="router.push(target)" /></DetailPageActions>
-  <div class="actions source-edit-actions">
+  <PageBottomBar
+    ><template #back><BackButton :disabled="busy" @click="router.push(target)" /></template>
     <el-button v-if="meta" :disabled="busy || !dirty" @click="reset">変更を取り消す</el-button
     ><el-button
       v-if="canWrite && meta"
@@ -193,7 +193,7 @@ onMounted(load);
       :disabled="!dirty"
       >更新</el-button
     ><el-button v-if="failure && !meta" @click="load">再試行</el-button>
-  </div>
+  </PageBottomBar>
 </template>
 <style scoped>
 .edit-message {
@@ -226,12 +226,5 @@ onMounted(load);
 }
 .source-edit-grid :deep(.el-form-item__content) {
   display: block;
-}
-.source-edit-actions {
-  justify-content: flex-end;
-  padding: 16px;
-  background: var(--app-surface);
-  border: 1px solid var(--app-border);
-  border-radius: 10px;
 }
 </style>

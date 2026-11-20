@@ -29,15 +29,15 @@ test('administrators have two management entries while the four business modules
  await page.locator('.admin-menu').getByRole('menuitem',{name:'削除済みデータ',exact:true}).click();await expect(page).toHaveURL(/\/admin\/deleted$/);await expect(page.locator('.deleted-search .el-select')).toContainText('すべてのデータ');await page.getByRole('button',{name:'ホームに戻る',exact:true}).click();await expect(page).toHaveURL(/\/home$/)
  await page.goto('/exports/deleted?scope=monitor');await expect(page.locator('.deleted-search .el-select')).toContainText('5年間監視データ');await expect(page.locator('.el-breadcrumb')).toContainText('5年間監視記載')
 })
-test('administration lists share top-right navigation, scrollbars and history padding',async({page})=>{
+test('administration lists share bottom-left navigation, scrollbars and history padding',async({page})=>{
  await setup(page)
  await page.route('**/api/business-records/deleted?*',r=>r.fulfill({json:{rows:[{kind:'source',id:1,contract_no:'TEST',equipment_name:'Machine',version:1}],total:1}}))
  for(const path of ['/admin/users','/admin/deleted']){
   await page.goto(path)
   for(const width of [1440,1024,390,320]){
-   await page.setViewportSize({width,height:1000});const back=page.locator('#page-header-actions').getByRole('button',{name:'ホームに戻る',exact:true});await expect(back).toBeEnabled()
-   const b=(await back.boundingBox())!,h=(await page.locator('.page-heading-row').boundingBox())!;expect(Math.abs(b.x+b.width-h.x-h.width)).toBeLessThan(2)
-   if(path.endsWith('users'))await expect(page.locator('#page-header-actions').getByRole('button')).toHaveText(['ユーザー追加','ホームに戻る'])
+   await page.setViewportSize({width,height:1000});const bar=page.locator('.page-bottom-bar'),back=bar.getByRole('button',{name:'ホームに戻る',exact:true});await expect(back).toBeEnabled()
+   const b=(await back.boundingBox())!,f=(await bar.boundingBox())!;expect(b.x-f.x).toBeLessThan(24)
+   if(path.endsWith('users'))await expect(page.locator('#page-header-actions').getByRole('button')).toHaveText(['ユーザー追加'])
    const scroll=page.locator('.panel-body > .table-horizontal-scroll, .search-output .table-horizontal-scroll').first()
    const rail=page.getByRole('slider',{name:'表を左右に移動'}).first(),wrap=page.locator('.panel .el-table__body-wrapper .el-scrollbar__wrap').first()
    if(width<=1024){await expect(rail).toBeVisible();await rail.evaluate(el=>el.scrollIntoView({block:'center'}));await rail.focus();await page.keyboard.press('End');await expect.poll(()=>wrap.evaluate(el=>Math.abs(el.scrollWidth-el.clientWidth-el.scrollLeft))).toBeLessThanOrEqual(1);await page.keyboard.press('Home');await expect.poll(()=>wrap.evaluate(el=>el.scrollLeft)).toBe(0)}

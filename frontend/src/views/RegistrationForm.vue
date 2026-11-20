@@ -5,7 +5,6 @@ import { ElMessage, type FormInstance, type FormRules } from 'element-plus';
 import { api, errorMessage, user, canImportData } from '../api/http';
 import { emptyRegistration, registrationGroups } from '../registrationFields';
 import { useUnsavedChanges } from '../composables/unsavedChanges';
-import DetailPageActions from '../components/DetailPageActions.vue';
 import BackButton from '../components/BackButton.vue';
 const route = useRoute(),
   router = useRouter(),
@@ -150,10 +149,9 @@ onMounted(load);
       </div>
     </section>
   </el-form>
-  <DetailPageActions><BackButton :disabled="busy" @click="back" /></DetailPageActions>
   <div class="registration-actions" role="group" aria-label="登録操作">
     <div class="secondary-actions">
-      <span v-if="dirty" class="unsaved-status" role="status">未保存</span
+      <BackButton :disabled="busy" @click="back" /><span v-if="dirty" class="unsaved-status" role="status">未保存</span
       ><el-button v-if="failure && editing && !loaded" native-type="button" @click="load">再試行</el-button
       ><el-button v-if="failure" native-type="button" @click="router.push('/exports')">既存記録を確認</el-button>
     </div>

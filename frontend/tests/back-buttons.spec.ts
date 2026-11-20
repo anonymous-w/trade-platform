@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-// Every page with a way back shows exactly one back button: arrow + label, at the right end of the title row.
+// Every page with a way back shows exactly one back button: arrow + label, at the bottom left of the page.
 const pages = [
   '/registration?type=invoice',
   '/registration?type=packing',
@@ -17,7 +17,7 @@ const pages = [
   '/admin/users'
 ];
 
-test('back buttons look the same and sit in the same place on every page', async ({ page }) => {
+test('back buttons look the same and sit at the bottom left on every page', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/api/**', route => {
@@ -71,11 +71,18 @@ test('back buttons look the same and sit in the same place on every page', async
       await page.goto(path);
       const back = page.getByRole('button', { name: /戻る/ });
       await expect(back, path).toHaveCount(1);
-      await expect(page.locator('#page-header-actions .page-back-button'), path).toHaveCount(1);
+      await expect(page.locator('#page-header-actions .page-back-button'), path).toHaveCount(0);
       await expect(back.locator('svg'), path).toHaveCount(1);
+      const bar = back.locator(
+        'xpath=ancestor::*[contains(@class,"page-bottom-bar") or contains(@class,"registration-actions") or contains(@class,"manual-registration-actions")][1]'
+      );
+      await expect(bar, path).toHaveCount(1);
       const button = (await back.boundingBox())!,
-        row = (await page.locator('.page-heading-row').boundingBox())!;
-      expect(Math.abs(button.x + button.width - (row.x + row.width)), path + ' @' + width).toBeLessThan(2);
+        box = (await bar.boundingBox())!,
+        title = (await page.locator('.page-heading-row').boundingBox())!;
+      // Left end of the bottom bar, and the bar sits below the page content.
+      expect(button.x - box.x, path + ' @' + width).toBeLessThan(24);
+      expect(box.y, path + ' @' + width).toBeGreaterThan(title.y + title.height);
     }
   }
   expect(errors).toEqual([]);
