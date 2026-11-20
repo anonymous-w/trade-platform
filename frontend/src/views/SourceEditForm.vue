@@ -6,6 +6,7 @@ import { api, errorMessage, user, canImportData } from '../api/http';
 import { useUnsavedChanges } from '../composables/unsavedChanges';
 import { multiplyAmounts } from '../decimalAmount';
 import { businessToday } from '../deadlineStatus';
+import BackButton from '../components/BackButton.vue';
 const route = useRoute(),
   router = useRouter(),
   kind = route.path.startsWith('/monitor/') ? 'deadline' : String(route.params.kind),
@@ -179,18 +180,24 @@ onMounted(load);
         ></el-form>
       </div></section
   ></template>
-  <div class="actions source-edit-actions">
-    <el-button :disabled="busy" @click="router.push(target)">戻る</el-button
-    ><el-button v-if="meta" :disabled="busy || !dirty" @click="reset">変更を取り消す</el-button
-    ><el-button
-      v-if="canWrite && meta"
-      type="primary"
-      native-type="submit"
-      form="source-edit-form"
-      :loading="busy"
-      :disabled="!dirty"
-      >更新</el-button
-    ><el-button v-if="failure && !meta" @click="load">再試行</el-button>
+  <!-- Same action bar as the data registration screens: back at the bottom left, form actions on the right. -->
+  <div class="source-edit-actions" role="group" aria-label="編集操作">
+    <BackButton :disabled="busy" @click="router.push(target)" />
+    <div class="source-edit-primary">
+      <span v-if="dirty" class="edit-unsaved" role="status">未保存</span
+      ><el-button v-if="failure && !meta" @click="load">再試行</el-button
+      ><el-button v-if="meta" class="clear-button" :disabled="busy || !dirty" @click="reset">変更を取り消す</el-button
+      ><el-button
+        v-if="canWrite && meta"
+        class="registration-submit"
+        type="primary"
+        native-type="submit"
+        form="source-edit-form"
+        :loading="busy"
+        :disabled="!dirty"
+        >更新</el-button
+      >
+    </div>
   </div>
 </template>
 <style scoped>
@@ -225,11 +232,91 @@ onMounted(load);
 .source-edit-grid :deep(.el-form-item__content) {
   display: block;
 }
+/* Same as the data registration action bar (ManualRegistrationForm / RegistrationForm). */
 .source-edit-actions {
-  justify-content: flex-end;
-  padding: 16px;
-  background: var(--app-surface);
+  position: sticky;
+  bottom: 12px;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
   border: 1px solid var(--app-border);
   border-radius: 10px;
+  background: var(--app-surface);
+  box-shadow: 0 8px 32px #20384e12;
+}
+.source-edit-primary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+.source-edit-actions .el-button {
+  margin: 0;
+  min-height: 42px;
+  min-width: 96px;
+  height: auto;
+  padding: 10px 20px;
+  border-radius: 7px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.source-edit-actions .clear-button {
+  --el-button-border-color: #cedbe6;
+  --el-button-text-color: var(--app-secondary);
+}
+.source-edit-actions .clear-button:not(.is-disabled):hover {
+  color: var(--app-primary);
+  border-color: #9bb4c9;
+  background: #f6f9fc;
+}
+.source-edit-actions .registration-submit {
+  min-width: 120px;
+  font-weight: 600;
+}
+.source-edit-actions .registration-submit:not(.is-disabled) {
+  box-shadow: 0 3px 8px #1f405b14;
+}
+.edit-unsaved {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: #78602f;
+  white-space: nowrap;
+}
+.edit-unsaved::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ad853d;
+}
+@media (max-width: 640px) {
+  .source-edit-actions {
+    bottom: 0;
+    padding: 10px;
+    gap: 8px;
+  }
+  .source-edit-primary {
+    gap: 8px;
+  }
+  .source-edit-actions .el-button {
+    min-height: 44px;
+    min-width: 64px;
+    padding: 10px 12px;
+    font-size: 0.8125rem;
+  }
+  .source-edit-actions .registration-submit {
+    min-width: 80px;
+  }
+  .edit-unsaved {
+    font-size: 0.6875rem;
+    gap: 4px;
+  }
 }
 </style>
