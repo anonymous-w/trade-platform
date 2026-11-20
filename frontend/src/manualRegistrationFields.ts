@@ -58,11 +58,13 @@ export const manualGroups: Record<ManualType, { title: string; fields: ManualFie
     },
     {
       title: '年度別記録',
-      fields: Array.from({ length: 5 }, (_, i) => ({
-        key: `year${i + 1}Text`,
-        label: `${i + 1}年目の記録`,
-        multiline: true
-      }))
+      // One row per year: the record text and the dates the deadline reminders use.
+      fields: Array.from({ length: 5 }, (_, i) => [
+        { key: `year${i + 1}Text`, label: `${i + 1}年目の記録`, multiline: true },
+        { key: `year${i + 1}Due`, label: `${i + 1}年目 期限日`, date: true },
+        { key: `year${i + 1}Planned`, label: `${i + 1}年目 予定日`, date: true },
+        { key: `year${i + 1}Completed`, label: `${i + 1}年目 完了日`, date: true }
+      ]).flat()
     },
     {
       title: '担当・条件',

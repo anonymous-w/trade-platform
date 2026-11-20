@@ -6,6 +6,7 @@ import { api, canImportData, errorMessage } from '../api/http';
 import { emptyManual, manualGroups, type ManualType } from '../manualRegistrationFields';
 import { multiplyAmounts } from '../decimalAmount';
 import { useUnsavedChanges } from '../composables/unsavedChanges';
+import { businessToday, YEAR_DATE_HINT } from '../deadlineStatus';
 const props = defineProps<{ kind: ManualType }>(),
   router = useRouter(),
   form = ref(emptyManual(props.kind)),
@@ -130,7 +131,9 @@ function clear() {
     @submit.prevent="save"
   >
     <section v-for="group in groups" :key="group.title" class="panel">
-      <header class="panel-heading">{{ group.title }}</header>
+      <header class="panel-heading">
+        {{ group.title }}<small v-if="group.title === '年度別記録'" class="year-hint">{{ YEAR_DATE_HINT }}</small>
+      </header>
       <div class="panel-body business-form-grid manual-registration-grid">
         <el-form-item
           v-for="field in group.fields"
@@ -155,6 +158,7 @@ function clear() {
             v-model="form[field.key]"
             @input="edited(field.key)"
             :type="field.date ? 'date' : field.multiline ? 'textarea' : 'text'"
+            :max="field.key.endsWith('Completed') ? businessToday() : undefined"
             :autosize="{ minRows: 1, maxRows: 4 }"
             :maxlength="field.numeric ? 55 : field.max || 4000"
             :inputmode="field.numeric ? 'decimal' : undefined"
@@ -180,6 +184,13 @@ function clear() {
   </div>
 </template>
 <style scoped>
+.year-hint {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  font-weight: 400;
+  color: var(--app-muted);
+}
 .manual-registration-error {
   margin-bottom: 18px;
 }

@@ -967,3 +967,10 @@ button {
   padding-bottom: 7px;
   resize: none;
 }
+
+/* Phones: card / table switch above business lists. */
+.list-view-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 0 10px;
+}

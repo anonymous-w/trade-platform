@@ -50,3 +50,11 @@ export function yearStatus(due: string | null, completed: string | null, today: 
 export function yearDaysLeft(due: string | null, today: string): number | null {
   return due ? daysBetween(today, due) : null;
 }
+
+/** Today's date in the business calendar (Japan time), as YYYY-MM-DD for date inputs. */
+export function businessToday(): string {
+  return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' });
+}
+
+export const YEAR_DATE_HINT =
+  '完了日を入力すると、その年度の期限通知は止まります（未来の日付は入力できません。予定は予定日へ）。';

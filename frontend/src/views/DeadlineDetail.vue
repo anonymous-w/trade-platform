@@ -95,24 +95,33 @@ onMounted(load);
         </div>
       </section>
       <section class="panel">
-        <header class="panel-heading">五年監視記録</header>
+        <header class="panel-heading">
+          五年監視記録<small v-if="data.canEdit" class="year-edit-hint"
+            >完了日・期限日は右上の「編集」から登録できます</small
+          >
+        </header>
         <div class="panel-body">
           <el-table :data="data.years || []" border empty-text="監視記録がありません">
             <el-table-column label="年度" width="85"
               ><template #default="s">{{ s.row.year_no }}年目</template></el-table-column
             >
-            <el-table-column label="原票の提出期限" min-width="140"
-              ><template #default="s">{{ displayValue(s.row.source_due_date) }}</template></el-table-column
+            <el-table-column label="期限日" min-width="140"
+              ><template #default="s"
+                >{{ displayValue(s.row.source_due_date)
+                }}<span v-if="s.row.due_edited" class="edited-mark">画面で修正</span></template
+              ></el-table-column
             >
-            <el-table-column label="計画確認日（明記分）" min-width="155"
-              ><template #default="s">{{
-                displayValue(s.row.manual_planned_date || s.row.source_planned_date)
-              }}</template></el-table-column
+            <el-table-column label="予定日" min-width="140"
+              ><template #default="s"
+                >{{ displayValue(s.row.manual_planned_date || s.row.source_planned_date)
+                }}<span v-if="s.row.planned_edited" class="edited-mark">画面で修正</span></template
+              ></el-table-column
             >
-            <el-table-column label="完了日（原票記載）" min-width="155"
-              ><template #default="s">{{
-                displayValue(s.row.manual_completed_date || s.row.source_completed_date)
-              }}</template></el-table-column
+            <el-table-column label="完了日" min-width="140"
+              ><template #default="s"
+                >{{ displayValue(s.row.manual_completed_date || s.row.source_completed_date)
+                }}<span v-if="s.row.completed_edited" class="edited-mark">画面で修正</span></template
+              ></el-table-column
             >
             <el-table-column label="状態（記録上の期限）" min-width="150"
               ><template #default="s"
@@ -194,6 +203,17 @@ onMounted(load);
   </div>
 </template>
 <style scoped>
+.year-edit-hint {
+  margin-left: 12px;
+  font-size: var(--text-xs);
+  font-weight: 400;
+  color: var(--app-muted);
+}
+.edited-mark {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--app-primary);
+}
 .year-days {
   margin-top: 2px;
   font-size: var(--text-xs);

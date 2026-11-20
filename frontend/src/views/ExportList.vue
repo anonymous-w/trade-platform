@@ -14,6 +14,9 @@ import { useCachedQuery } from '../composables/pageNavigation';
 import { useMobileSearchToggle } from '../composables/mobileSearchToggle';
 import { queryOrder, queryPage, queryText, sameQuery, type SortOrder } from '../composables/listQuery';
 import SearchCardHeading from '../components/SearchCardHeading.vue';
+import ExportCards from '../components/ExportCards.vue';
+import ListViewSwitch from '../components/ListViewSwitch.vue';
+import { useListView } from '../composables/listView';
 type ListType = 'invoice' | 'packing';
 type Conditions = { contract: string; equipment: string; model: string; manufacturer: string };
 const route = useRoute(),
@@ -70,6 +73,7 @@ const activeCount = computed(
 const sortFilters = computed((): Record<string, string> =>
   sortKey.value === DEFAULT_SORT && sortOrder.value === 'asc' ? {} : { sort: sortKey.value, order: sortOrder.value }
 );
+const { phone: listPhone, view: listView, setView } = useListView('exports');
 let sequence = 0;
 async function load() {
   const current = ++sequence;
@@ -279,6 +283,9 @@ useCachedQuery(load);
         >
       </div>
       <el-alert v-if="failure" :title="failure" type="error" :closable="false" show-icon />
+      <div v-if="listPhone" class="list-view-bar">
+        <ListViewSwitch :model-value="listView" @update:model-value="setView" />
+      </div>
       <SearchOutput
         :rows="rows"
         :total="total"
@@ -288,7 +295,13 @@ useCachedQuery(load);
         :fields="type === 'packing' ? packingOutput : invoiceOutput"
         :title="type === 'packing' ? 'パッキングリスト' : 'インボイス'"
         :loading="busy"
-        ><TableHorizontalScroll class="business-table-wrap">
+        ><ExportCards
+          v-if="listView === 'card'"
+          :rows="rows"
+          :type="type"
+          :busy="busy"
+          @detail="detail"
+        /><TableHorizontalScroll v-else class="business-table-wrap">
           <PackingResultsTable
             v-if="type === 'packing'"
             :rows="rows"

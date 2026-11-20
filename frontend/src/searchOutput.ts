@@ -12,6 +12,9 @@ export interface OutputSelection {
   onRowClick: (row: any, column: any, event: MouseEvent) => void;
   rowClass: (context: { row: any }) => string;
   rowKey: (row: any) => string;
+  /** Card lists (phones) share the same selection as the tables. */
+  isSelected: (row: any) => boolean;
+  toggle: (row: any) => void;
 }
 export const outputSelectionKey: InjectionKey<OutputSelection> = Symbol('search-output-selection');
 export function csvCell(value: unknown) {

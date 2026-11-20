@@ -1,6 +1,8 @@
 import {test,expect,type Page} from '@playwright/test'
 import {readFile} from 'node:fs/promises'
 async function setup(page:Page){
+  // These tests cover the table layout; phones default to cards, so choose the table as a viewer would.
+  await page.addInitScript(()=>{try{localStorage.setItem('trade.listView.exports','table');localStorage.setItem('trade.listView.monitor','table')}catch{}})
  const requests:{url:URL;export:boolean}[]=[]
  const make=(index:number)=>({kind:'source',record_id:index,permit_id:index,export_id:index,export_no:'SCN'+String(index).padStart(3,'0'),order_id:index,export_container_id:index,sourceId:index,sourceRow:index,contract_no:'SCN'+String(index).padStart(3,'0'),equipment_name:index===1?'=DANGER\n"quoted"':'設備'+index,product_name:'監視'+index,model_no:'MODEL',quantity:'1',volume_m3:'6.2054999999999998',unit_price:'9007199254740993.123456789012345678',years_json:'[{"year":1,"text":"予定未定"}]',equipment:'設備'+index,order_no:'SCN'+String(index).padStart(3,'0'),warnings:[]})
  await page.route('**/api/**',route=>{

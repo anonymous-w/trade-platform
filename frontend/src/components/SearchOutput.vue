@@ -86,6 +86,8 @@ const selection = {
     if (value) void sync();
   },
   rowKey: (row: any) => props.id(row),
+  isSelected: (row: any) => selected(row),
+  toggle: (row: any) => setRow(row, !selected(row)),
   onRowClick,
   rowClass,
   onSelect: (rows: any[], row: any) =>

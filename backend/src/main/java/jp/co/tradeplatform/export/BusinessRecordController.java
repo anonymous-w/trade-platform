@@ -40,7 +40,10 @@ public class BusinessRecordController {
       List<Field> fields=new ArrayList<>(List.of(text("contractNo","契約番号",true),text("productName","商品名",true),text("modelNo","型番",false),text("exportPermitNo","輸出許可番号",false),text("servicePermitNo","役務許可番号",false)));
       String[] keys={"permitDate","validUntil","installationDate","reportDueDate","blDate"},labels={"許可日","有効期限","設置日","報告提出期限","貨物B/L日付"};
       for(int i=0;i<keys.length;i++)fields.add(new Field(keys[i],labels[i],false,false,false,10,true));
-      for(int i=1;i<=5;i++)fields.add(text("year"+i+"Text",i+"年目の記録",false));
+      // Per year: the original text plus the dates the reminders use (completion date stops the reminders).
+      for(int i=1;i<=5;i++)fields.addAll(List.of(text("year"+i+"Text",i+"年目の記録",false),
+        new Field("year"+i+"Due",i+"年目 期限日",false,false,false,10,true),new Field("year"+i+"Planned",i+"年目 予定日",false,false,false,10,true),
+        new Field("year"+i+"Completed",i+"年目 完了日",false,false,false,10,true)));
       fields.addAll(List.of(text("personInCharge","担当者",false),text("responsiblePerson","責任者",false),text("conditions","条件内容",false)));return fields;
     }
     List<Field> fields=new ArrayList<>(List.of(text("contractNo","契約番号",true)));
@@ -62,6 +65,11 @@ public class BusinessRecordController {
     }
     return field.key().matches("year[1-5]Text")?value:s;
   }
+  /** A completion date stops the reminders, so it must already have happened (plans go in the planned date). */
+  static void checkYearDates(Map<String,String> values,java.time.LocalDate today){
+    for(int i=1;i<=5;i++){String completed=values.get("year"+i+"Completed");
+      if(completed!=null&&java.time.LocalDate.parse(completed).isAfter(today))throw bad(i+"年目の完了日に未来の日付は入力できません（予定は予定日に入力してください）");}
+  }
   private static ResponseStatusException bad(String s){return new ResponseStatusException(HttpStatus.BAD_REQUEST,s);}
   private static ResponseStatusException conflict(){return new ResponseStatusException(HttpStatus.CONFLICT,"他の操作で変更されています。詳細を再読込みしてください");}
   private Map<String,Object> row(String kind,long id,boolean lock){
@@ -79,7 +87,10 @@ public class BusinessRecordController {
     }else{
       var data=PackingSourceView.read(json,r.get(kind.equals("deadline")?"source_data":original?"original_data":"data").toString());
       if(kind.equals("deadline")){
-        if(data.get("years") instanceof List<?> years)for(Object entry:years)if(entry instanceof Map<?,?> year)data.put("year"+year.get("year")+"Text",year.get("rawText"));
+        if(data.get("years") instanceof List<?> years)for(Object entry:years)if(entry instanceof Map<?,?> year){
+          String n=String.valueOf(year.get("year"));data.put("year"+n+"Text",year.get("rawText"));
+          data.put("year"+n+"Due",year.get("dueDate"));data.put("year"+n+"Planned",year.get("plannedDate"));data.put("year"+n+"Completed",year.get("completedDate"));
+        }
         if(!original)data.putAll(PackingSourceView.read(json,r.get("overrides").toString()));
       }
       for(var field:schema(kind)){Object v=data.get(field.key());out.put(field.key(),v==null?null:v.toString());}
@@ -121,6 +132,7 @@ public class BusinessRecordController {
       patch.put("total",ManualRegistrationController.calculatedTotal(quantity,price));
     }
     if(kind.equals("deadline")&&(patch.containsKey("permitDate")||patch.containsKey("validUntil"))){var proposed=new HashMap<>(before);proposed.putAll(patch);if(proposed.get("permitDate")!=null&&proposed.get("validUntil")!=null&&proposed.get("validUntil").compareTo(proposed.get("permitDate"))<0)throw bad("有効期限は許可日以降で入力してください");}
+    if(kind.equals("deadline")){var proposed=new HashMap<>(before);proposed.putAll(patch);checkYearDates(proposed,jp.co.tradeplatform.deadline.DeadlineStatus.today());}
     var originals=values(kind,id,true);List<String> clear=new ArrayList<>();for(var key:new ArrayList<>(patch.keySet()))if(Objects.equals(patch.get(key),originals.get(key))){clear.add(key);patch.remove(key);}
     int n=db.update("UPDATE "+t.table()+" SET overrides=(overrides||CAST(:patch AS jsonb))-ARRAY(SELECT jsonb_array_elements_text(CAST(:clear AS jsonb))),version=version+1,updated_by=:actor,updated_at=CURRENT_TIMESTAMP WHERE "+t.id()+"=:id AND version=:version AND deleted_at IS NULL",new MapSqlParameterSource("id",id).addValue("version",input.version()).addValue("patch",json.writeValueAsString(patch)).addValue("clear",json.writeValueAsString(clear)).addValue("actor",actor.getName()));
     if(n!=1)throw conflict();var after=values(kind,id);audit(kind,id,"UPDATE",input.version()+1,before,after,actor.getName());return editable(kind,id);

@@ -2,6 +2,8 @@ import {test,expect,type Page} from '@playwright/test'
 
 // Transport fixtures only: the production UI always reads the real API.
 async function setup(page:Page){
+  // These tests cover the table layout; phones default to cards, so choose the table as a viewer would.
+  await page.addInitScript(()=>{try{localStorage.setItem('trade.listView.exports','table');localStorage.setItem('trade.listView.monitor','table')}catch{}})
   const state={loggedIn:true,failSave:false,expireQuery:false,requests:[] as {path:string;method:string;body:any;params:URLSearchParams}[],errors:[] as string[]}
   page.on('pageerror',e=>state.errors.push(e.message))
   const record={id:31,contractNo:'C-001',equipmentName:'Machine',quantity:'1.250000',volumeM3:'0.123456',version:1}

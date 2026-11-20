@@ -11,6 +11,9 @@ import DeletedRecordsLink from './DeletedRecordsLink.vue';
 import { displayValue } from '../api/display';
 import SourceProvenance from './SourceProvenance.vue';
 import SearchCardHeading from './SearchCardHeading.vue';
+import MonitorCards from './MonitorCards.vue';
+import ListViewSwitch from './ListViewSwitch.vue';
+import { useListView } from '../composables/listView';
 import { useMobileSearchToggle } from '../composables/mobileSearchToggle';
 import { queryOrder, queryPage, queryText, sameQuery, tableOrder, type SortOrder } from '../composables/listQuery';
 import { daysText, deadlineLabel, deadlineTagTypes, SOON_DAYS, type DeadlineStatus } from '../deadlineStatus';
@@ -59,6 +62,7 @@ const filters = computed(() => ({
   status: statusFilter.value || undefined,
   batch: scopeBatch.value
 }));
+const { phone: listPhone, view: listView, setView } = useListView('monitor');
 let seq = 0;
 async function load() {
   const request = ++seq;
@@ -242,6 +246,9 @@ useCachedQuery(load);
       <p class="deadline-note">
         状態は、記録されている各年度の期限日と完了日だけをもとに表示しています。監視義務の判定ではありません。
       </p>
+      <div v-if="listPhone" class="list-view-bar">
+        <ListViewSwitch :model-value="listView" @update:model-value="setView" />
+      </div>
       <SearchOutput
         :rows="rows"
         :total="total"
@@ -252,7 +259,13 @@ useCachedQuery(load);
         title="5年間監視データ"
         :loading="busy"
         v-slot="{ selection }"
-        ><TableHorizontalScroll class="business-table-wrap"
+        ><MonitorCards
+          v-if="listView === 'card'"
+          :rows="rows"
+          :busy="busy"
+          :selection="selection"
+          @detail="row => router.push('/monitor/' + row.permit_id)"
+        /><TableHorizontalScroll v-else class="business-table-wrap"
           ><el-table
             :ref="selection.setTable"
             @row-click="selection.onRowClick"

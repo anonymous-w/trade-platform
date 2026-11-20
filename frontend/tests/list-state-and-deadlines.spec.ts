@@ -274,3 +274,96 @@ test('monitor detail shows each year status and records with the same contract n
   await expect(related.getByText('該当なし')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('phones show cards by default; selection, detail and the remembered table switch work', async ({ page }) => {
+  const { errors } = await setup(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/exports');
+  const cards = page.locator('.export-cards .record-card');
+  await expect(cards).toHaveCount(20);
+  await expect(page.locator('.invoice-results')).toHaveCount(0);
+  await expect(cards.first()).toContainText('SCN00');
+  await cards.first().locator('.record-card-check').click();
+  await expect(page.locator('.output-selection')).toContainText('1 件選択');
+  await expect(cards.first()).toHaveClass(/selected/);
+  await page.getByRole('radio', { name: '表', exact: true }).click({ force: true });
+  await expect(page.locator('.invoice-results')).toBeVisible();
+  await expect(page.locator('.output-selection')).toContainText('1 件選択');
+  await page.reload();
+  await expect(page.locator('.invoice-results')).toBeVisible();
+  await page.getByRole('radio', { name: 'カード', exact: true }).click({ force: true });
+  await cards.nth(1).locator('.card-title').click();
+  await expect(page).toHaveURL(/\/exports\/results\/invoice-source\/2$/);
+  await page.goto('/monitor');
+  const monitor = page.locator('.monitor-cards .record-card');
+  await expect(monitor.first()).toContainText('期限超過');
+  await expect(monitor.first()).toContainText('324日超過');
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  // Wider screens always use the table and do not offer the switch.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.getByRole('radio', { name: 'カード', exact: true })).toHaveCount(0);
+  await expect(page.locator('.monitor-cards')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('monitoring edit offers due, planned and completion dates per year and blocks future completion in the picker', async ({
+  page
+}) => {
+  const { requests, errors } = await setup(page);
+  const fields: Record<string, string | null> = { contractNo: 'SDK117', productName: 'Lathe' };
+  const schema = [
+    { key: 'contractNo', label: '契約番号', required: true, maxLength: 200 },
+    { key: 'productName', label: '商品名', required: true, maxLength: 4000 }
+  ];
+  for (let year = 1; year <= 5; year++) {
+    schema.push({ key: `year${year}Text`, label: `${year}年目の記録`, required: false, maxLength: 4000 } as any);
+    for (const [part, label] of [
+      ['Due', '期限日'],
+      ['Planned', '予定日'],
+      ['Completed', '完了日']
+    ])
+      schema.push({
+        key: `year${year}${part}`,
+        label: `${year}年目 ${label}`,
+        required: false,
+        maxLength: 10,
+        date: true
+      } as any);
+  }
+  fields.year1Due = '2025-12-31';
+  let saved: any = null;
+  await page.route('**/api/business-records/deadline/4', route => {
+    if (route.request().method() === 'PUT') {
+      saved = route.request().postDataJSON();
+      return route.fulfill({
+        json: { kind: 'deadline', id: 4, version: 2, fields: { ...fields, ...saved.fields }, schema }
+      });
+    }
+    return route.fulfill({ json: { kind: 'deadline', id: 4, version: 1, deleted: false, fields, schema } });
+  });
+  await page.goto('/monitor/4/edit');
+  await expect(page.getByText('年度別記録', { exact: false }).first()).toBeVisible();
+  await expect(page.getByText('完了日を入力すると、その年度の期限通知は止まります', { exact: false })).toBeVisible();
+  await expect(page.getByLabel('1年目 期限日', { exact: true })).toHaveValue('2025-12-31');
+  const completed = page.getByLabel('1年目 完了日', { exact: true });
+  expect(await completed.getAttribute('max')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  await completed.fill('2026-01-15');
+  await page.getByRole('button', { name: '更新', exact: true }).click();
+  await expect.poll(() => saved).not.toBeNull();
+  expect(saved).toEqual({ version: 1, fields: { year1Completed: '2026-01-15' } });
+  // Row layout on wide screens: record, due, planned and completion side by side.
+  await page.goto('/monitor/4/edit');
+  const boxes = [];
+  for (const label of ['1年目の記録', '1年目 期限日', '1年目 予定日', '1年目 完了日'])
+    boxes.push(
+      await page
+        .locator('.el-form-item')
+        .filter({ has: page.getByLabel(label, { exact: true }) })
+        .boundingBox()
+    );
+  expect(new Set(boxes.map(b => Math.round(b!.y))).size).toBe(1);
+  expect(errors).toEqual([]);
+});

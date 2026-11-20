@@ -5,6 +5,7 @@ import { ElMessage, type FormInstance, type FormRules } from 'element-plus';
 import { api, errorMessage, user, canImportData } from '../api/http';
 import { useUnsavedChanges } from '../composables/unsavedChanges';
 import { multiplyAmounts } from '../decimalAmount';
+import { businessToday, YEAR_DATE_HINT } from '../deadlineStatus';
 const route = useRoute(),
   router = useRouter(),
   kind = route.path.startsWith('/monitor/') ? 'deadline' : String(route.params.kind),
@@ -134,7 +135,7 @@ onMounted(load);
         <p>
           {{
             kind === 'deadline'
-              ? '原資料を保持し、年度記録から日付・状態は推定しません。'
+              ? '年度ごとの期限日・予定日・完了日を修正できます。原資料（Excel）はそのまま保持します。'
               : kind === 'invoice-source'
                 ? '数量・単価を変更すると明細金額を再計算します。金額は手動調整できます。'
                 : meta.fileName
@@ -150,38 +151,44 @@ onMounted(load);
           label-position="top"
           :disabled="busy"
           @submit.prevent="save"
-          ><div class="business-form-grid registration-grid source-edit-grid">
-            <el-form-item
-              v-for="field in meta.schema"
-              :key="field.key"
-              :label="field.label"
-              :prop="field.key"
-              :for="'source-edit-' + field.key"
-              ><el-input
-                :id="'source-edit-' + field.key"
-                v-model="form[field.key]"
-                @input="edited(field.key)"
-                :maxlength="field.maxLength"
-                :inputmode="field.numeric ? 'decimal' : undefined"
-                :type="
-                  field.date
-                    ? 'date'
-                    : !field.numeric &&
-                        ([
-                          'equipmentName',
-                          'goods',
-                          'modelNo',
-                          'maker',
-                          'contractParty',
-                          'partName',
-                          'conditions'
-                        ].includes(field.key) ||
-                          field.key.endsWith('Text'))
-                      ? 'textarea'
-                      : 'text'
-                "
-                :autosize="{ minRows: 1, maxRows: 4 }"
-            /></el-form-item></div
+          ><div
+            class="business-form-grid registration-grid source-edit-grid"
+            :class="{ 'deadline-edit-grid': kind === 'deadline' }"
+          >
+            <template v-for="field in meta.schema" :key="field.key">
+              <div v-if="kind === 'deadline' && field.key === 'year1Text'" class="edit-grid-heading">
+                年度別記録<small>{{ YEAR_DATE_HINT }}</small>
+              </div>
+              <div v-if="kind === 'deadline' && field.key === 'personInCharge'" class="edit-grid-heading">
+                担当・条件
+              </div>
+              <el-form-item :label="field.label" :prop="field.key" :for="'source-edit-' + field.key"
+                ><el-input
+                  :id="'source-edit-' + field.key"
+                  v-model="form[field.key]"
+                  @input="edited(field.key)"
+                  :maxlength="field.maxLength"
+                  :inputmode="field.numeric ? 'decimal' : undefined"
+                  :type="
+                    field.date
+                      ? 'date'
+                      : !field.numeric &&
+                          ([
+                            'equipmentName',
+                            'goods',
+                            'modelNo',
+                            'maker',
+                            'contractParty',
+                            'partName',
+                            'conditions'
+                          ].includes(field.key) ||
+                            field.key.endsWith('Text'))
+                        ? 'textarea'
+                        : 'text'
+                  "
+                  :autosize="{ minRows: 1, maxRows: 4 }"
+                  :max="field.key.endsWith('Completed') ? businessToday() : undefined" /></el-form-item
+            ></template></div
         ></el-form>
       </div></section
   ></template>
@@ -208,6 +215,26 @@ onMounted(load);
 }
 .source-edit-grid {
   row-gap: 8px;
+}
+/* Monitoring: one row per year (record, due date, planned date, completion date). */
+@media (min-width: 1101px) {
+  .deadline-edit-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.edit-grid-heading {
+  grid-column: 1 / -1;
+  margin: 10px 0 2px;
+  padding-top: 12px;
+  border-top: 1px solid var(--app-divider);
+  font-weight: 600;
+  color: var(--app-brand);
+}
+.edit-grid-heading small {
+  display: block;
+  font-size: var(--text-xs);
+  font-weight: 400;
+  color: var(--app-muted);
 }
 .source-edit-grid :deep(.el-form-item__error) {
   position: static;

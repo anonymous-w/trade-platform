@@ -31,6 +31,7 @@ public class ManualRegistrationController {
   Map<String,String> values=new LinkedHashMap<>();for(var field:schema)values.put(field.key(),BusinessRecordController.validated(field,automatic&&field.key().equals("total")?null:input.fields().get(field.key())));
   if(automatic)values.put("total",calculatedTotal(values.get("quantity"),values.get("unitPrice")));
   if(kind.equals("deadline")&&values.get("permitDate")!=null&&values.get("validUntil")!=null&&values.get("validUntil").compareTo(values.get("permitDate"))<0)throw bad("有効期限は許可日以降で入力してください");
+  if(kind.equals("deadline"))BusinessRecordController.checkYearDates(values,jp.co.tradeplatform.deadline.DeadlineStatus.today());
   return values;
  }
  static String calculatedTotal(String quantity,String price){
@@ -70,13 +71,15 @@ public class ManualRegistrationController {
    equipment=db.queryForObject("INSERT INTO t_deadline_equipment(contract_id,product_name,model_no) VALUES(:id,:productName,:modelNo) RETURNING equipment_id",p.addValue("id",contract),Long.class);
   }else equipment=((Number)matches.getFirst().get("equipment_id")).longValue();
   var data=new LinkedHashMap<String,Object>(v);data.put("registrationMethod","MANUAL");data.put("warnings",List.of());data.put("errors",List.of());data.put("rawCells",Map.of());List<Map<String,Object>> years=new ArrayList<>();
-  for(int year=1;year<=5;year++){var row=new LinkedHashMap<String,Object>();row.put("year",year);row.put("rawText",v.get("year"+year+"Text"));row.put("dueDate",null);row.put("plannedDate",null);row.put("completedDate",null);years.add(row);}data.put("years",years);
+  // The registered dates are this record's source dates (the reminders use the due and completion dates).
+  for(int year=1;year<=5;year++){var row=new LinkedHashMap<String,Object>();row.put("year",year);row.put("rawText",v.get("year"+year+"Text"));row.put("dueDate",v.get("year"+year+"Due"));row.put("plannedDate",v.get("year"+year+"Planned"));row.put("completedDate",v.get("year"+year+"Completed"));years.add(row);}data.put("years",years);
   p.addValue("equipment",equipment).addValue("actor",actor).addValue("data",json.writeValueAsString(data));for(String field:List.of("permitDate","validUntil","installationDate","reportDueDate","blDate"))p.addValue(field,date(v,field));
   long id=db.queryForObject("""
    INSERT INTO t_deadline_permit(equipment_id,import_key,export_permit_no,service_permit_no,permit_date,valid_until,installation_date,report_due_date,bl_date,person_in_charge,responsible_person,conditions_text,source_data,created_by,updated_by)
    VALUES(:equipment,:key,:exportPermitNo,:servicePermitNo,:permitDate,:validUntil,:installationDate,:reportDueDate,:blDate,:personInCharge,:responsiblePerson,:conditions,CAST(:data AS jsonb),:actor,:actor) RETURNING permit_id
    """,p,Long.class);
-  for(int year=1;year<=5;year++)db.update("INSERT INTO t_deadline_year(permit_id,year_no,source_text) VALUES(:id,:year,:text)",new MapSqlParameterSource("id",id).addValue("year",year).addValue("text",v.get("year"+year+"Text")));
+  for(int year=1;year<=5;year++)db.update("INSERT INTO t_deadline_year(permit_id,year_no,source_text,source_due_date,source_planned_date,source_completed_date) VALUES(:id,:year,:text,:due,:planned,:completed)",
+    new MapSqlParameterSource("id",id).addValue("year",year).addValue("text",v.get("year"+year+"Text")).addValue("due",date(v,"year"+year+"Due")).addValue("planned",date(v,"year"+year+"Planned")).addValue("completed",date(v,"year"+year+"Completed")));
   return id;
  }
 }
