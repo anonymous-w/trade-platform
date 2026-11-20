@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import ManagementSearchCard from '../components/ManagementSearchCard.vue';
 import DetailPageActions from '../components/DetailPageActions.vue';
-import BackButton from '../components/BackButton.vue';
-import PageBottomBar from '../components/PageBottomBar.vue';
 import TableHorizontalScroll from '../components/TableHorizontalScroll.vue';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
@@ -277,7 +275,10 @@ onMounted(load);
 <template>
   <el-alert v-if="!canManage" title="ユーザー管理には管理者権限が必要です。" type="info" :closable="false" />
   <template v-else>
-    <DetailPageActions><el-button type="primary" @click="open()">ユーザー追加</el-button></DetailPageActions>
+    <DetailPageActions
+      ><el-button type="primary" @click="open()">ユーザー追加</el-button
+      ><el-button @click="router.push('/home')">ホームに戻る</el-button></DetailPageActions
+    >
     <ManagementSearchCard layout="users">
       <el-form class="user-search management-search-fields" label-position="top" @submit.prevent="submitSearch"
         ><el-form-item label="ユーザーID・氏名・メール" for="user-keyword"
@@ -486,9 +487,6 @@ onMounted(load);
         ></template
       >
     </el-dialog>
-    <PageBottomBar
-      ><template #back><BackButton label="ホームに戻る" @click="router.push('/home')" /></template
-    ></PageBottomBar>
   </template>
 </template>
 <style scoped>

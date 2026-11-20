@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import ManagementSearchCard from '../components/ManagementSearchCard.vue';
-import BackButton from '../components/BackButton.vue';
-import PageBottomBar from '../components/PageBottomBar.vue';
+import DetailPageActions from '../components/DetailPageActions.vue';
 import TableHorizontalScroll from '../components/TableHorizontalScroll.vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { ElMessage, ElMessageBox, type TableInstance } from 'element-plus';
@@ -248,6 +247,11 @@ watch(
     :closable="false"
   />
   <template v-else>
+    <DetailPageActions
+      ><el-button :disabled="purging" @click="router.push(route.path === '/admin/deleted' ? '/home' : listTarget())">{{
+        route.path === '/admin/deleted' ? 'ホームに戻る' : '一覧に戻る'
+      }}</el-button></DetailPageActions
+    >
     <ManagementSearchCard layout="deleted">
       <el-form
         class="deleted-search management-search-fields"
@@ -357,13 +361,6 @@ watch(
       </div>
     </section>
     <div :inert="purging"><PurgeHistory :type="type" :keyword="appliedKeyword" :revision="historyRevision" /></div>
-    <PageBottomBar
-      ><template #back
-        ><BackButton
-          :label="route.path === '/admin/deleted' ? 'ホームに戻る' : '一覧に戻る'"
-          :disabled="purging"
-          @click="router.push(route.path === '/admin/deleted' ? '/home' : listTarget())" /></template
-    ></PageBottomBar>
   </template>
 </template>
 <style scoped>

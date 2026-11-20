@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import DetailPageActions from '../components/DetailPageActions.vue';
-import BackButton from '../components/BackButton.vue';
-import PageBottomBar from '../components/PageBottomBar.vue';
 import { useDetailColumns } from '../composables/detailColumns';
 import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -69,13 +67,10 @@ onMounted(load);
         :can-edit="canWrite"
         :id="record.id"
         :version="record.version"
-    /></DetailPageActions>
-    <PageBottomBar
-      ><template #back
-        ><BackButton
-          label="一覧に戻る"
-          @click="router.push(fromRegistration ? '/exports?type=packing' : listTarget())" /></template
-    ></PageBottomBar>
+      /><el-button @click="router.push(fromRegistration ? '/exports?type=packing' : listTarget())"
+        >一覧に戻る</el-button
+      ></DetailPageActions
+    >
   </div>
 </template>
 <style scoped></style>

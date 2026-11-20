@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import DetailPageActions from '../components/DetailPageActions.vue';
-import BackButton from '../components/BackButton.vue';
-import PageBottomBar from '../components/PageBottomBar.vue';
 import { useDetailColumns } from '../composables/detailColumns';
 import { ref, onMounted, computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -194,14 +192,10 @@ onMounted(load);
         :version="record.version"
         :deleted="!!record.deleted_at"
         @changed="load"
-    /></DetailPageActions>
-    <PageBottomBar
-      ><template #back
-        ><BackButton
-          :label="returningToDeleted ? '削除済みデータに戻る' : '一覧に戻る'"
-          :disabled="busy"
-          @click="router.push(fromRegistration ? '/monitor' : listTarget())" /></template
-    ></PageBottomBar>
+      /><el-button :disabled="busy" @click="router.push(fromRegistration ? '/monitor' : listTarget())">{{
+        returningToDeleted ? '削除済みデータに戻る' : '一覧に戻る'
+      }}</el-button></DetailPageActions
+    >
   </div>
 </template>
 <style scoped>

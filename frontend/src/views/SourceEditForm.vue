@@ -6,8 +6,6 @@ import { api, errorMessage, user, canImportData } from '../api/http';
 import { useUnsavedChanges } from '../composables/unsavedChanges';
 import { multiplyAmounts } from '../decimalAmount';
 import { businessToday } from '../deadlineStatus';
-import PageBottomBar from '../components/PageBottomBar.vue';
-import BackButton from '../components/BackButton.vue';
 const route = useRoute(),
   router = useRouter(),
   kind = route.path.startsWith('/monitor/') ? 'deadline' : String(route.params.kind),
@@ -181,9 +179,9 @@ onMounted(load);
         ></el-form>
       </div></section
   ></template>
-  <PageBottomBar
-    ><template #back><BackButton :disabled="busy" @click="router.push(target)" /></template>
-    <el-button v-if="meta" :disabled="busy || !dirty" @click="reset">変更を取り消す</el-button
+  <div class="actions source-edit-actions">
+    <el-button :disabled="busy" @click="router.push(target)">戻る</el-button
+    ><el-button v-if="meta" :disabled="busy || !dirty" @click="reset">変更を取り消す</el-button
     ><el-button
       v-if="canWrite && meta"
       type="primary"
@@ -193,7 +191,7 @@ onMounted(load);
       :disabled="!dirty"
       >更新</el-button
     ><el-button v-if="failure && !meta" @click="load">再試行</el-button>
-  </PageBottomBar>
+  </div>
 </template>
 <style scoped>
 .edit-message {
@@ -226,5 +224,12 @@ onMounted(load);
 }
 .source-edit-grid :deep(.el-form-item__content) {
   display: block;
+}
+.source-edit-actions {
+  justify-content: flex-end;
+  padding: 16px;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
 }
 </style>
