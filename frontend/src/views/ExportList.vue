@@ -11,6 +11,8 @@ import InvoiceResultSummary,{type InvoiceSummary} from '../components/InvoiceRes
 import SearchOutput from '../components/SearchOutput.vue'
 import {packingOutput,invoiceOutput} from '../searchOutputFields'
 import {useCachedQuery} from '../composables/pageNavigation'
+import {useMobileSearchToggle} from '../composables/mobileSearchToggle'
+import SearchCardHeading from '../components/SearchCardHeading.vue'
 const route=useRoute(),router=useRouter()
 const empty=()=>({contract:'',equipment:'',model:'',manufacturer:''})
 const readType=()=>route.query.type==='packing'||(route.query.type==null&&route.query.source==='packing')?'packing':'invoice'
@@ -20,7 +22,9 @@ const readBatch=()=>readSource()&&typeof route.query.batch==='string'&&/^[1-9][0
 const scopeSource=ref(readSource()),scopeBatch=ref(readBatch()),scopeLabel=computed(()=>scopeSource.value==='invoice'?'インボイス集計':'パッキングリスト集計')
 const rows=ref<any[]>([]),total=ref(0),page=ref(1),busy=ref(false),failure=ref('')
 const summaries=ref<InvoiceSummary[]>([])
+const {mobile:searchMobile,open:searchOpen,toggle:toggleSearch,afterSearch}=useMobileSearchToggle()
 const applied=reactive({...form}),activeFilters=computed(()=>({...applied,manufacturer:type.value==='invoice'?applied.manufacturer:undefined}))
+const activeCount=computed(()=>Object.values(activeFilters.value).filter(value=>typeof value==='string'&&value.trim()).length)
 let sequence=0,routeSequence=0,routePending=false
 async function load(){
   const current=++sequence;busy.value=true;failure.value='';summaries.value=[]
@@ -46,15 +50,15 @@ useCachedQuery(load)
 </script>
 <template>
   <DeletedRecordsLink scope="exports"/>
-  <section class="panel export-search"><header class="panel-heading"><h2>検索条件</h2></header><div class="panel-body">
-    <el-form label-position="top" @submit.prevent="search">
-      <div class="export-search-grid">
+  <section class="panel export-search"><SearchCardHeading :mobile="searchMobile" :open="searchOpen" :active-count="activeCount" controls="export-search-body" @toggle="toggleSearch"/><div v-show="searchOpen" id="export-search-body" class="panel-body">
+    <el-form label-position="top" @submit.prevent="search();afterSearch()">
+      <div class="search-layout"><div class="export-search-grid">
         <el-form-item label="契約番号" for="export-contract"><el-input id="export-contract" v-model="form.contract" maxlength="200" placeholder="契約番号（部分一致）" clearable/></el-form-item>
         <el-form-item label="設備名称" for="export-equipment"><el-input id="export-equipment" v-model="form.equipment" maxlength="200" placeholder="設備名称（部分一致）" clearable/></el-form-item>
         <el-form-item label="型番" for="export-model"><el-input id="export-model" v-model="form.model" maxlength="200" placeholder="型番（部分一致）" clearable/></el-form-item>
         <el-form-item label="メーカー" for="export-manufacturer"><el-input id="export-manufacturer" v-model="form.manufacturer" :disabled="type==='packing'" maxlength="200" placeholder="メーカー（部分一致）" clearable/></el-form-item>
       </div>
-      <div class="actions search-actions"><el-button native-type="button" @click="clear">クリア</el-button><el-button type="primary" native-type="submit" :loading="busy">検索</el-button></div>
+      <div class="actions search-actions"><el-button native-type="button" @click="clear">クリア</el-button><el-button type="primary" native-type="submit" :loading="busy">検索</el-button></div></div>
     </el-form>
   </div></section>
   <section class="panel result-panel"><div class="panel-body"><div v-if="scopeSource" class="batch-scope"><el-tag closable @close="clearScope">{{scopeLabel}}{{scopeBatch?' · 取込管理番号：'+scopeBatch:''}}</el-tag><span>{{rows[0]?.source_file_name}}</span></div>
@@ -129,4 +133,12 @@ useCachedQuery(load)
 .business-table-wrap :deep(.el-table__header th){background:#f5f7fa;color:var(--app-secondary)}
 .business-table-wrap :deep(.el-table__header tr:nth-child(2) th){background:#fafbfc}
 @media(max-width:640px){.export-search .panel-heading{padding:12px 14px}.export-search .panel-body,.result-panel .panel-body{padding:14px}.result-view-tabs :deep(.el-tabs__item){font-size:.8125rem}.result-toolbar{gap:8px}.result-count{min-width:48px}.search-actions{margin-top:16px}}
+</style>
+
+<style scoped>
+/* Wide screens: conditions and buttons share one row; narrower screens keep the buttons below. */
+.search-layout{display:grid;gap:18px}
+.search-layout .search-actions{margin-top:0}
+@media(min-width:1280px){.search-layout{grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:20px}.search-layout .search-actions{min-height:40px;align-items:center}}
+@media(max-width:640px){.search-layout{gap:16px}.export-search .search-card-heading{padding:10px 14px}}
 </style>

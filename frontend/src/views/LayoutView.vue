@@ -42,7 +42,7 @@ async function signout(){if(signingOut.value)return;signingOut.value=true;try{aw
         <router-link to="/home" class="system-name">輸出管理システム<small>EXPORT MANAGEMENT SYSTEM</small></router-link>
         <div class="user-actions">
           <NotificationCenter/>
-          <div class="user-profile"><span class="user-avatar" aria-hidden="true">{{name.slice(0,1).toUpperCase()}}</span><span class="user-label"><span class="user-name" :title="name">{{name}}</span><small>{{role}}</small></span></div>
+          <div class="user-profile" :title="name+'（'+role+'）'"><span class="user-avatar" aria-hidden="true">{{name.slice(0,1).toUpperCase()}}</span><span class="user-label"><span class="user-name" :title="name">{{name}}</span><small>{{role}}</small></span></div>
           <el-button class="logout-button" :loading="signingOut" @click="signout">ログアウト</el-button>
         </div>
       </el-header>
@@ -92,5 +92,7 @@ async function signout(){if(signingOut.value)return;signingOut.value=true;try{aw
 @media(max-width:1150px) and (min-width:901px){.sidebar{width:194px!important}.system-home{padding-left:1.125rem}.brand-logo{width:3.75rem}.brand-logo img{width:3.5rem}.main-menu{padding:0 .5rem}.content,.home-content{padding:1.5rem}}
 @media(max-width:900px) and (min-width:641px){.sidebar{width:178px!important}.system-home{padding-left:1rem;gap:.5rem}.brand-logo{width:3.125rem}.brand-logo img{width:3rem}.content,.home-content{padding:1.25rem}}
 @media(max-width:640px){.sidebar{width:100%!important;background:var(--app-surface)}.main-menu{padding:0 .25rem}.main-menu :deep(.el-menu-item){margin:0;min-height:var(--mobile-nav-height);border-radius:0}.main-menu :deep(.el-menu-item){color:var(--app-secondary)}.main-menu :deep(.el-menu-item:hover){background:var(--app-tint);color:var(--app-primary)}.main-menu :deep(.el-menu-item.is-active){background:#edf2fa;color:var(--app-primary-hover);box-shadow:inset 0 2px var(--app-primary)}.topbar{padding:.875rem 1.125rem;gap:.75rem}.content,.home-content{padding:1.25rem 1rem calc(var(--mobile-nav-height) + 1.5rem + env(safe-area-inset-bottom))}}
+/* Phones: one compact top bar row; the user name stays available to assistive technology and as a tooltip. */
+@media(max-width:640px) and (min-width:381px){.topbar{flex-wrap:nowrap;min-height:3.75rem;padding-top:.625rem;padding-bottom:.625rem}.system-name{width:auto;flex:1 1 auto;font-size:var(--text-base)}.system-name small{display:none}.user-actions{width:auto;flex-wrap:nowrap;margin-left:auto;gap:.625rem}.user-profile{padding-left:.625rem}.user-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.logout-button{padding:.375rem .625rem}}
 @media(max-width:380px){.content,.home-content{padding-left:.875rem;padding-right:.875rem}.topbar{padding-left:1rem;padding-right:1rem}}
 </style>

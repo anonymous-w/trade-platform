@@ -12,6 +12,8 @@ import {displayValue} from '../api/display'
 import SearchPanel from './SearchPanel.vue'
 import SearchDateRange from './SearchDateRange.vue'
 import SourceProvenance from './SourceProvenance.vue'
+import SearchCardHeading from './SearchCardHeading.vue'
+import {useMobileSearchToggle} from '../composables/mobileSearchToggle'
 const props=defineProps<{mode:'sales'|'monitor'}>(),router=useRouter(),route=useRoute()
 const scopeBatch=ref(typeof route.query.batch==='string'&&/^[1-9][0-9]*$/.test(route.query.batch)?route.query.batch:undefined)
 const empty=()=>({contract:'',product:'',model:'',permit:'',person:'',dateType:props.mode==='monitor'?'validUntil':'permitDate',dateFrom:'',dateTo:''})
@@ -22,6 +24,8 @@ const advancedCount=computed(()=>{
   return values.filter(value=>value.trim()).length + (props.mode==='sales' && form.value.dateType!=='permitDate' && !!(form.value.dateFrom||form.value.dateTo)?1:0)
 })
 const applied=ref({...form.value})
+const {mobile:searchMobile,open:searchOpen,toggle:toggleSearch,afterSearch}=useMobileSearchToggle()
+const monitorActiveCount=computed(()=>[applied.value.contract,applied.value.permit,applied.value.product,applied.value.model].filter(value=>value.trim()).length)
 let seq=0
 function queryFilters(){const {contract,permit,product,model}=applied.value;return props.mode==='monitor'?{contract,permit,product,model}:applied.value}
 async function load(){const request=++seq;busy.value=true;try{const d=await api<any>('/deadlines?'+query({...queryFilters(),page:page.value-1,batch:scopeBatch.value}));if(request===seq){rows.value=d.rows;total.value=d.total}}catch(e){if(request===seq){rows.value=[];total.value=0;ElMessage.error(errorMessage(e))}}finally{if(request===seq)busy.value=false}}
@@ -39,12 +43,12 @@ useCachedQuery(load)
 <template>
 <DeletedRecordsLink scope="monitor"/>
 <div v-if="scopeBatch" style="margin-bottom:16px"><el-tag closable @close="clearScope">取込管理番号：{{scopeBatch}}</el-tag></div>
-<section v-if="mode==='monitor'" class="panel monitor-search"><header class="panel-heading">検索条件</header><div class="panel-body"><el-form label-position="top" @submit.prevent="search"><div class="monitor-search-grid">
+<section v-if="mode==='monitor'" class="panel monitor-search"><SearchCardHeading :mobile="searchMobile" :open="searchOpen" :active-count="monitorActiveCount" controls="monitor-search-body" @toggle="toggleSearch"/><div v-show="searchOpen" id="monitor-search-body" class="panel-body"><el-form label-position="top" @submit.prevent="search();afterSearch()"><div class="search-layout"><div class="monitor-search-grid">
  <el-form-item label="契約番号" for="monitor-contract"><el-input id="monitor-contract" v-model="form.contract" maxlength="200" placeholder="契約番号（部分一致）" clearable/></el-form-item>
  <el-form-item label="輸出許可番号" for="monitor-permit"><el-input id="monitor-permit" v-model="form.permit" maxlength="200" placeholder="輸出許可番号（部分一致）" clearable/></el-form-item>
  <el-form-item label="商品名" for="monitor-product"><el-input id="monitor-product" v-model="form.product" maxlength="200" placeholder="商品名（部分一致）" clearable/></el-form-item>
  <el-form-item label="型番" for="monitor-model"><el-input id="monitor-model" v-model="form.model" maxlength="200" placeholder="型番（部分一致）" clearable/></el-form-item>
- </div><div class="actions monitor-search-actions"><el-button native-type="button" @click="clear">クリア</el-button><el-button type="primary" native-type="submit" :loading="busy">検索</el-button></div></el-form></div></section>
+ </div><div class="actions monitor-search-actions"><el-button native-type="button" @click="clear">クリア</el-button><el-button type="primary" native-type="submit" :loading="busy">検索</el-button></div></div></el-form></div></section>
 <SearchPanel v-else :busy="busy" :advanced-count="advancedCount" @search="search" @reset="clear">
  <el-form-item label="契約番号"><el-input v-model="form.contract" clearable maxlength="200"/></el-form-item>
  <el-form-item label="商品名 / 型番"><div class="paired-inputs"><el-input v-model="form.product" aria-label="商品名" placeholder="商品名" clearable maxlength="200"/><el-input v-model="form.model" aria-label="型番" placeholder="型番" clearable maxlength="200"/></div></el-form-item>
@@ -82,4 +86,13 @@ useCachedQuery(load)
 .monitor-search-actions .el-button{margin:0;min-width:80px;min-height:38px;border-radius:8px}
 @media(max-width:1100px){.monitor-search-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.monitor-search-grid{grid-template-columns:1fr;gap:12px}.monitor-search>.panel-body{padding:14px}.monitor-search>.panel-heading{padding:12px 14px}.monitor-search-actions{margin-top:16px}}
+</style>
+
+<style scoped>
+/* Wide screens: conditions and buttons share one row; narrower screens keep the buttons below. */
+.search-layout{display:grid;gap:18px}
+.search-layout .monitor-search-actions{margin-top:0}
+.monitor-search-grid :deep(.el-input__inner){font-size:.875rem}
+@media(min-width:1280px){.search-layout{grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:20px}.search-layout .monitor-search-actions{min-height:40px;align-items:center}}
+@media(max-width:640px){.search-layout{gap:16px}.monitor-search .search-card-heading{padding:10px 14px}}
 </style>

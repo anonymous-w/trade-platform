@@ -329,7 +329,7 @@ test('wide result tables have a usable drag rail clear of the last row',async({p
    await table.locator('.el-table__body-wrapper').hover();await page.mouse.wheel(200,0);await expect.poll(()=>wrap.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0)
    await wrap.evaluate(el=>{el.scrollLeft=0});await page.evaluate(()=>{(document.activeElement as HTMLElement)?.blur()});await table.locator('.el-table__body-wrapper').hover();await page.keyboard.press('ArrowRight');await expect.poll(()=>wrap.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0)
    await page.keyboard.press('ArrowLeft');await expect.poll(()=>wrap.evaluate(el=>el.scrollLeft)).toBe(0)
-   await page.getByLabel('契約番号',{exact:true}).focus();await table.locator('.el-table__body-wrapper').hover();await page.keyboard.press('ArrowRight');expect(await wrap.evaluate(el=>el.scrollLeft)).toBe(0)
+   const fold=page.locator('.export-search .search-card-toggle[aria-expanded="false"]');if(await fold.count())await fold.click();await page.getByLabel('契約番号',{exact:true}).focus();await expect(page.getByLabel('契約番号',{exact:true})).toBeFocused();await table.locator('.el-table__body-wrapper').hover();await page.keyboard.press('ArrowRight');expect(await wrap.evaluate(el=>el.scrollLeft)).toBe(0)
    await page.evaluate(()=>{(document.activeElement as HTMLElement)?.blur()});await page.locator('.module-title').hover();await page.keyboard.press('ArrowRight');expect(await wrap.evaluate(el=>el.scrollLeft)).toBe(0)
    await expect(table.locator('thead th.el-table-fixed-column--right')).toHaveText(['操作'])
   }
