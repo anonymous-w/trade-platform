@@ -23,8 +23,6 @@ export const modules: Record<string, string> = {
 
 function createNavigation(route: RouteLocationNormalizedLoaded) {
   const lists = reactive<Record<string, string>>({});
-  const origins = reactive<Record<string, string>>({});
-  const detailPath = computed(() => route.path.replace(/\/documents$/, ''));
   // Explicit, internal recycle-list destination survives detail refresh and direct links.
   const deletedReturn = computed(() => {
     if (!/^\/(?:exports\/results\/(?:source|invoice-source|registration)|monitor)\/\d+$/.test(route.path)) return null;
@@ -50,16 +48,14 @@ function createNavigation(route: RouteLocationNormalizedLoaded) {
         : /^\/(?:registrations|exports\/results\/invoice-source|monitor)\/\d+(?:\/edit)?$/.test(route.path) &&
             route.query.from === 'registration'
           ? '/registration'
-          : origins[detailPath.value] || String(route.meta.modulePath || '/exports')
+          : String(route.meta.modulePath || '/exports')
   );
+  // A record always returns to its own list (with that list's last conditions), even when it was opened
+  // from another screen, e.g. a notification clicked on 輸出管理 that opens a 5年間監視 record.
   watch(
     () => route.fullPath,
-    (fullPath, previous) => {
+    fullPath => {
       if (route.meta.listPage) lists[route.path] = fullPath;
-      else if (previous) {
-        const previousPath = previous.split('?')[0].split('#')[0];
-        if (modules[previousPath] && previousPath !== '/registration') origins[detailPath.value] = previousPath;
-      }
     },
     { immediate: true, flush: 'sync' }
   );
