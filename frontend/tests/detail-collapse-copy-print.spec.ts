@@ -214,6 +214,8 @@ test('monitor print lists 条件内容 below the table instead of as a column', 
       headers: [...doc.querySelectorAll('th')].map(th => th.textContent),
       rows: doc.querySelectorAll('tbody tr').length,
       noteTitle: doc.querySelector('.print-notes h2')?.textContent,
+      cellSize: getComputedStyle(doc.querySelector('td')!).fontSize,
+      noteSize: getComputedStyle(doc.querySelector('.print-note div')!).fontSize,
       notes: [...doc.querySelectorAll('.print-note')].map(n => [
         n.querySelector('b')?.textContent,
         n.querySelector('div')?.textContent
@@ -224,6 +226,7 @@ test('monitor print lists 条件内容 below the table instead of as a column', 
   expect(printed.headers).toContain('責任者');
   expect(printed.rows).toBe(2);
   expect(printed.noteTitle).toBe('条件内容');
+  expect(printed.noteSize).toBe(printed.cellSize);
   expect(printed.notes).toEqual([
     ['No.1　SDK117', '本輸出許可証により輸出された貨物については、設置完了後に報告すること。']
   ]);
