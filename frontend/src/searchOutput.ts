@@ -4,6 +4,8 @@ export interface OutputField {
   key: string;
   label: string;
   value?: (row: any) => unknown;
+  /** Long text: printed as numbered notes below the table instead of as a column (CSV keeps the column). */
+  printNote?: boolean;
 }
 export interface OutputSelection {
   setTable: (table: TableInstance | null) => void;

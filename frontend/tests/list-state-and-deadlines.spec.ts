@@ -259,6 +259,12 @@ test('monitor detail shows each year status and records with the same contract n
   await expect(years.getByRole('row').nth(4)).toContainText('完了');
   const related = page.locator('.related-records');
   await expect(related.getByRole('heading', { name: '同じ契約番号の資料' })).toBeVisible();
+  // Collapsed until its title is clicked; types without records are left out.
+  const toggle = related.getByRole('button', { name: '同じ契約番号の資料', exact: true });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(related.getByRole('link', { name: /Lathe body/ })).toBeHidden();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(related).not.toContainText('関連付けは確認していません');
   const lookup = calls(requests, '/related-records').at(-1)!;
   expect([lookup.searchParams.get('contract'), lookup.searchParams.get('kind'), lookup.searchParams.get('id')]).toEqual(
@@ -272,7 +278,9 @@ test('monitor detail shows each year status and records with the same contract n
     'href',
     '/exports/results/registration/5'
   );
-  await expect(related.getByText('該当なし')).toBeVisible();
+  await expect(related.getByText('該当なし')).toHaveCount(0);
+  await expect(related.locator('.related-group')).toHaveCount(2);
+  await expect(related.locator('.related-group').getByRole('heading', { name: '5年間監視' })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

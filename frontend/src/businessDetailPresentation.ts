@@ -313,6 +313,13 @@ const sourceColumns: Record<string, string> = {
   O: '出発港',
   P: '目的港'
 };
+/** A source notice without its spreadsheet position ("Excel 2192行：", "H2192 "): only what needs checking. */
+export function noticeText(warning: string): string {
+  return warning
+    .replace(/^\s*Excel\s*\d+(?:\s*[〜~-]\s*\d+)?\s*行\s*(?:[A-Z]{1,3}\d+\s*)?[：:・]?\s*/, '')
+    .replace(/^[A-Z]{1,3}\d+\s+/, '')
+    .trim();
+}
 export function sourceNotices(data: RecordDetail): string[] {
   if (data.kind !== 'source' && data.kind !== 'invoice-source') return [];
   const source = sourceDocument(data);
@@ -322,6 +329,8 @@ export function sourceNotices(data: RecordDetail): string[] {
     ...new Set(
       source.warnings
         .filter((w): w is string => typeof w === 'string')
+        .map(noticeText)
+        .filter(Boolean)
         .map(w => {
           if (w.startsWith('設備名がD:E結合'))
             return '資料の書式に合わせて型番と分解部名称を読み込んでいます。内容を確認してください。';

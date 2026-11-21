@@ -8,6 +8,7 @@ import { displayValue } from '../api/display';
 import { registrationGroups } from '../registrationFields';
 import RecordActions from '../components/RecordActions.vue';
 import { usePageNavigation } from '../composables/pageNavigation';
+import CollapsiblePanel from '../components/CollapsiblePanel.vue';
 const detailColumns = useDetailColumns();
 const route = useRoute(),
   router = useRouter(),
@@ -44,17 +45,14 @@ onMounted(load);
           >
         </div>
       </section>
-      <section class="panel">
-        <header class="panel-heading">登録情報</header>
-        <div class="panel-body">
-          <el-descriptions :column="detailColumns" border
-            ><el-descriptions-item label="登録者">{{ displayValue(record.createdBy) }}</el-descriptions-item
-            ><el-descriptions-item label="最終更新者">{{
-              displayValue(record.updatedBy)
-            }}</el-descriptions-item></el-descriptions
-          >
-        </div>
-      </section>
+      <CollapsiblePanel title="登録情報">
+        <el-descriptions :column="detailColumns" border
+          ><el-descriptions-item label="登録者">{{ displayValue(record.createdBy) }}</el-descriptions-item
+          ><el-descriptions-item label="最終更新者">{{
+            displayValue(record.updatedBy)
+          }}</el-descriptions-item></el-descriptions
+        >
+      </CollapsiblePanel>
       <div v-if="fromRegistration && canWrite" class="detail-registration-next">
         <el-button link type="primary" @click="router.push('/registration?type=packing')">続けて登録</el-button>
       </div>

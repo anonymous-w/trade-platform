@@ -51,7 +51,7 @@ export const monitoringOutput: OutputField[] = [
   })),
   ...fields([
     ['person_in_charge', '担当者'],
-    ['responsible_person', '責任者'],
-    ['conditions_text', '条件内容']
-  ])
+    ['responsible_person', '責任者']
+  ]),
+  { key: 'conditions_text', label: '条件内容', printNote: true }
 ];

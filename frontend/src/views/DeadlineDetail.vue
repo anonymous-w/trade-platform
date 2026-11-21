@@ -9,7 +9,9 @@ import { usePageNavigation } from '../composables/pageNavigation';
 import RecordActions from '../components/RecordActions.vue';
 import { ElMessage } from 'element-plus';
 import RelatedRecords from '../components/RelatedRecords.vue';
-import { daysText, deadlineLabel, deadlineTagTypes, yearDaysLeft, yearStatus } from '../deadlineStatus';
+import CollapsiblePanel from '../components/CollapsiblePanel.vue';
+import { noticeText } from '../businessDetailPresentation';
+import { cleanYearText, daysText, deadlineLabel, deadlineTagTypes, yearDaysLeft, yearStatus } from '../deadlineStatus';
 const detailColumns = useDetailColumns();
 const route = useRoute(),
   router = useRouter(),
@@ -22,7 +24,16 @@ const fromRegistration = computed(() => route.query.from === 'registration');
 const statusOf = (row: any) =>
   yearStatus(row.source_due_date, row.manual_completed_date || row.source_completed_date, data.value.today);
 const record = computed(() => data.value?.record || {}),
-  source = computed(() => record.value.source_data || {});
+  source = computed(() => record.value.source_data || {}),
+  // Source notices say what to check, without the spreadsheet row.
+  warnings = computed(() => [
+    ...new Set(
+      (Array.isArray(source.value.warnings) ? source.value.warnings : [])
+        .filter((w: unknown): w is string => typeof w === 'string')
+        .map(noticeText)
+        .filter(Boolean)
+    )
+  ]);
 async function load() {
   busy.value = true;
   error.value = '';
@@ -133,7 +144,7 @@ onMounted(load);
             >
             <el-table-column label="記録・補足" min-width="240"
               ><template #default="s"
-                ><div class="preserve">{{ displayValue(s.row.source_text) }}</div>
+                ><div class="preserve">{{ displayValue(cleanYearText(s.row.source_text)) }}</div>
                 <div v-if="s.row.manual_notes" class="preserve">{{ s.row.manual_notes }}</div></template
               ></el-table-column
             >
@@ -150,31 +161,24 @@ onMounted(load);
         kind="deadline"
         :id="String(route.params.id)"
       />
-      <section class="panel">
-        <header class="panel-heading">資料・登録情報</header>
-        <div class="panel-body">
-          <p v-if="source.sourceRow != null">
-            Excel {{ source.sourceRow
-            }}{{ source.endRow && source.endRow !== source.sourceRow ? '〜' + source.endRow : '' }} 行
-          </p>
-          <el-alert
-            v-for="(w, i) in source.warnings || []"
-            :key="i"
-            :title="w"
-            type="warning"
-            :closable="false"
-            class="source-warning"
-          />
-          <el-descriptions v-if="source.registrationMethod === 'MANUAL'" :column="1" border
-            ><el-descriptions-item label="登録方法">手入力</el-descriptions-item
-            ><el-descriptions-item label="登録者">{{ record.created_by }}</el-descriptions-item></el-descriptions
-          >
-          <div v-for="a in data.attachments || []" :key="a.import_id" class="actions source-attachment">
-            <el-button link type="primary" @click="file(a)">{{ a.file_name }} をダウンロード</el-button
-            ><span>{{ new Date(a.created_at).toLocaleString('ja-JP') }}</span>
-          </div>
+      <CollapsiblePanel title="資料・登録情報">
+        <el-alert
+          v-for="(w, i) in warnings"
+          :key="i"
+          :title="w"
+          type="warning"
+          :closable="false"
+          class="source-warning"
+        />
+        <el-descriptions v-if="source.registrationMethod === 'MANUAL'" :column="1" border
+          ><el-descriptions-item label="登録方法">手入力</el-descriptions-item
+          ><el-descriptions-item label="登録者">{{ record.created_by }}</el-descriptions-item></el-descriptions
+        >
+        <div v-for="a in data.attachments || []" :key="a.import_id" class="actions source-attachment">
+          <el-button link type="primary" @click="file(a)">{{ a.file_name }} をダウンロード</el-button
+          ><span>{{ new Date(a.created_at).toLocaleString('ja-JP') }}</span>
         </div>
-      </section>
+      </CollapsiblePanel>
       <div
         v-if="fromRegistration && (user?.roles.includes('ROLE_ADMIN') || data.canEdit)"
         class="detail-registration-next"

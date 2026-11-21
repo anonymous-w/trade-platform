@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
+import CollapsiblePanel from './CollapsiblePanel.vue';
 import { api, errorMessage, query } from '../api/http';
 import { displayValue } from '../api/display';
 import { deadlineLabel, deadlineTagTypes, type DeadlineStatus } from '../deadlineStatus';
@@ -19,6 +20,9 @@ const groups = ref<Group[]>([]),
   shown = ref(5),
   busy = ref(false),
   failure = ref('');
+// Types without any record are left out; the whole block disappears when nothing matches.
+const visible = computed(() => groups.value.filter(g => g.total > 0)),
+  summary = computed(() => visible.value.map(g => `${g.label} ${g.total}`).join(' ・ '));
 
 const detailPath = (row: Row) =>
   row.kind === 'deadline' ? `/monitor/${row.id}` : `/exports/results/${row.kind}/${row.id}`;
@@ -37,7 +41,7 @@ async function load() {
     const data = await api<{ groups: Group[]; shown: number }>(
       '/related-records?' + query({ contract, kind: props.kind, id: props.id })
     );
-    groups.value = data.groups;
+    groups.value = Array.isArray(data.groups) ? data.groups : [];
     shown.value = data.shown;
   } catch (e) {
     failure.value = errorMessage(e);
@@ -48,52 +52,45 @@ async function load() {
 watch(() => [props.contract, props.kind, props.id], load, { immediate: true });
 </script>
 <template>
-  <section v-if="(contract || '').trim()" class="panel related-records" v-loading="busy">
-    <header class="panel-heading"><h2 class="related-heading">同じ契約番号の資料</h2></header>
-    <div class="panel-body">
-      <el-alert v-if="failure" :title="failure" type="error" :closable="false" show-icon />
-      <div v-else class="related-groups">
-        <div v-for="g in groups" :key="g.key" class="related-group">
-          <div class="related-group-head">
-            <h3>{{ g.label }}</h3>
-            <span class="related-count">{{ g.total }} 件</span>
-            <router-link
-              v-if="g.total > g.rows.length"
-              class="related-all"
-              :to="listPath(g.key, (contract || '').trim())"
-              >一覧で見る（{{ g.total }} 件）</router-link
-            >
-          </div>
-          <p v-if="!g.total" class="related-empty">該当なし</p>
-          <ul v-else>
-            <li v-for="row in g.rows" :key="row.kind + row.id">
-              <router-link :to="detailPath(row)" class="related-link">
-                <span class="related-title">{{ displayValue(row.title) }}</span>
-                <span class="related-meta">{{ [row.model, row.detail].filter(Boolean).join(' ・ ') || '—' }}</span>
-              </router-link>
-              <el-tag
-                v-if="row.deadline_status && row.deadline_status !== 'NONE'"
-                :type="deadlineTagTypes[row.deadline_status as DeadlineStatus]"
-                size="small"
-                >{{ deadlineLabel(row.deadline_status) }}</el-tag
-              >
-              <el-tag v-if="row.kind === 'registration'" size="small" type="info">手入力</el-tag>
-            </li>
-          </ul>
+  <CollapsiblePanel
+    v-if="(contract || '').trim() && (failure || visible.length)"
+    class="related-records"
+    title="同じ契約番号の資料"
+    :meta="summary"
+  >
+    <el-alert v-if="failure" :title="failure" type="error" :closable="false" show-icon />
+    <div v-else class="related-groups" :style="{ '--related-columns': visible.length }">
+      <div v-for="g in visible" :key="g.key" class="related-group">
+        <div class="related-group-head">
+          <h3>{{ g.label }}</h3>
+          <span class="related-count">{{ g.total }} 件</span>
+          <router-link v-if="g.total > g.rows.length" class="related-all" :to="listPath(g.key, (contract || '').trim())"
+            >一覧で見る（{{ g.total }} 件）</router-link
+          >
         </div>
+        <ul>
+          <li v-for="row in g.rows" :key="row.kind + row.id">
+            <router-link :to="detailPath(row)" class="related-link">
+              <span class="related-title">{{ displayValue(row.title) }}</span>
+              <span class="related-meta">{{ [row.model, row.detail].filter(Boolean).join(' ・ ') || '—' }}</span>
+            </router-link>
+            <el-tag
+              v-if="row.deadline_status && row.deadline_status !== 'NONE'"
+              :type="deadlineTagTypes[row.deadline_status as DeadlineStatus]"
+              size="small"
+              >{{ deadlineLabel(row.deadline_status) }}</el-tag
+            >
+            <el-tag v-if="row.kind === 'registration'" size="small" type="info">手入力</el-tag>
+          </li>
+        </ul>
       </div>
     </div>
-  </section>
+  </CollapsiblePanel>
 </template>
 <style scoped>
-.related-heading {
-  margin: 0;
-  font: inherit;
-  color: inherit;
-}
 .related-groups {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--related-columns, 3), minmax(0, 1fr));
   gap: 16px;
 }
 .related-group {
@@ -124,11 +121,6 @@ watch(() => [props.contract, props.kind, props.id], load, { immediate: true });
 .related-all {
   margin-left: auto;
   font-size: var(--text-xs);
-}
-.related-empty {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--app-muted);
 }
 .related-group ul {
   margin: 0;

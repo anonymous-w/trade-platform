@@ -197,7 +197,10 @@ async function output(print = false) {
       doc.head.replaceChildren();
       doc.body.replaceChildren();
       const style = doc.createElement('style');
-      style.textContent = `@page{size:${fields.length > 12 ? 'A3' : 'A4'} landscape;margin:10mm}body{font-family:"Yu Gothic","Meiryo",sans-serif;color:#192d41;font-size:9px}h1{font-size:17px;margin:0 0 8px}p{font-size:10px}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #bcc6cf;padding:5px;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere}th{background:#edf1f5}thead{display:table-header-group}tr{break-inside:avoid}button{margin-bottom:10px;padding:8px 18px}@media print{button{display:none}}`;
+      const columns = fields.filter(field => !field.printNote),
+        notes = fields.filter(field => field.printNote),
+        text = (row: any, field: OutputField) => (field.value ? field.value(row) : row[field.key]);
+      style.textContent = `@page{size:${columns.length > 12 ? 'A3' : 'A4'} landscape;margin:10mm}body{font-family:"Yu Gothic","Meiryo",sans-serif;color:#192d41;font-size:9px}h1{font-size:17px;margin:0 0 8px}p{font-size:10px}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #bcc6cf;padding:5px;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere}th{background:#edf1f5}thead{display:table-header-group}tr{break-inside:avoid}button{margin-bottom:10px;padding:8px 18px}.print-notes{margin-top:14px}.print-notes h2{font-size:12px;margin:0 0 6px}.print-note{display:grid;grid-template-columns:9em 1fr;gap:10px;padding:5px 0;border-top:1px solid #d5dde5}.print-note:last-child{border-bottom:1px solid #d5dde5}.print-note b{font-weight:600}.print-note div{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}@media print{button{display:none}}`;
       doc.head.append(style);
       const heading = doc.createElement('h1');
       heading.textContent = title;
@@ -212,7 +215,7 @@ async function output(print = false) {
       const grid = doc.createElement('table'),
         head = doc.createElement('thead'),
         tr = doc.createElement('tr');
-      for (const label of ['No.', ...fields.map(field => field.label)]) {
+      for (const label of ['No.', ...columns.map(field => field.label)]) {
         const th = doc.createElement('th');
         th.textContent = label;
         tr.append(th);
@@ -222,7 +225,7 @@ async function output(print = false) {
       const body = doc.createElement('tbody');
       rows.forEach((row, index) => {
         const line = doc.createElement('tr');
-        for (const value of [index + 1, ...fields.map(field => (field.value ? field.value(row) : row[field.key]))]) {
+        for (const value of [index + 1, ...columns.map(field => text(row, field))]) {
           const cell = doc.createElement('td');
           cell.textContent = value == null || value === '' ? '—' : String(value);
           line.append(cell);
@@ -231,6 +234,29 @@ async function output(print = false) {
       });
       grid.append(body);
       doc.body.append(grid);
+      // Long texts (e.g. 条件内容) run across the page below the table, keyed by the row number.
+      for (const field of notes) {
+        const items = rows
+          .map((row, index) => ({ row, index, value: text(row, field) }))
+          .filter(item => item.value != null && String(item.value).trim() !== '');
+        if (!items.length) continue;
+        const section = doc.createElement('section'),
+          title = doc.createElement('h2');
+        section.className = 'print-notes';
+        title.textContent = field.label;
+        section.append(title);
+        for (const item of items) {
+          const note = doc.createElement('div'),
+            label = doc.createElement('b'),
+            value = doc.createElement('div');
+          note.className = 'print-note';
+          label.textContent = ['No.' + (item.index + 1), item.row.contract_no].filter(Boolean).join('　');
+          value.textContent = String(item.value).trim();
+          note.append(label, value);
+          section.append(note);
+        }
+        doc.body.append(section);
+      }
       await doc.fonts.ready;
       printWindow.focus();
       printWindow.print();

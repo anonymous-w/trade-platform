@@ -14,6 +14,7 @@ import {
 import { usePageNavigation } from '../composables/pageNavigation';
 import RecordActions from '../components/RecordActions.vue';
 import RelatedRecords from '../components/RelatedRecords.vue';
+import CollapsiblePanel from '../components/CollapsiblePanel.vue';
 const props = defineProps<{ sourceKind?: string }>();
 const route = useRoute(),
   router = useRouter(),
@@ -105,48 +106,39 @@ onMounted(load);
           </div>
         </section>
       </div>
-      <section v-if="notices.length" class="panel detail-notices">
-        <header class="panel-heading"><h2>原資料の確認事項</h2></header>
-        <div class="panel-body">
-          <ul>
-            <li v-for="notice in notices" :key="notice">{{ notice }}</li>
-          </ul>
-        </div>
-      </section>
-      <el-collapse v-if="related.length" class="related-details"
-        ><el-collapse-item title="関連する書類・補足情報" name="related"
-          ><section v-for="section in related" :key="section.key" class="panel">
-            <header class="panel-heading">
-              <h2>{{ section.title }}</h2>
-            </header>
-            <div class="panel-body">
-              <el-descriptions :column="1" border
-                ><el-descriptions-item v-for="field in section.items" :key="field.key" :label="field.label"
-                  ><span class="business-value">{{ field.value }}</span></el-descriptions-item
-                ></el-descriptions
-              >
-            </div>
-          </section></el-collapse-item
-        ></el-collapse
+      <CollapsiblePanel
+        v-if="notices.length"
+        class="detail-notices"
+        title="原資料の確認事項"
+        :meta="notices.length + ' 件'"
       >
+        <ul>
+          <li v-for="notice in notices" :key="notice">{{ notice }}</li>
+        </ul>
+      </CollapsiblePanel>
+      <CollapsiblePanel v-if="related.length" class="related-details" title="関連する書類・補足情報">
+        <section v-for="section in related" :key="section.key" class="related-section">
+          <h3>{{ section.title }}</h3>
+          <el-descriptions :column="1" border
+            ><el-descriptions-item v-for="field in section.items" :key="field.key" :label="field.label"
+              ><span class="business-value">{{ field.value }}</span></el-descriptions-item
+            ></el-descriptions
+          >
+        </section>
+      </CollapsiblePanel>
       <RelatedRecords
         v-if="data.record && !data.record.deleted_at"
         :contract="data.record.contract_no"
         :kind="data.kind"
         :id="String(route.params.id)"
       />
-      <section v-if="provenance?.items.length" class="panel detail-provenance">
-        <header class="panel-heading">
-          <h2>{{ provenance.title }}</h2>
-        </header>
-        <div class="panel-body">
-          <el-descriptions :column="1" border
-            ><el-descriptions-item v-for="field in provenance.items" :key="field.key" :label="field.label"
-              ><span class="business-value">{{ field.value }}</span></el-descriptions-item
-            ></el-descriptions
-          >
-        </div>
-      </section>
+      <CollapsiblePanel v-if="provenance?.items.length" class="detail-provenance" :title="provenance.title">
+        <el-descriptions :column="1" border
+          ><el-descriptions-item v-for="field in provenance.items" :key="field.key" :label="field.label"
+            ><span class="business-value">{{ field.value }}</span></el-descriptions-item
+          ></el-descriptions
+        >
+      </CollapsiblePanel>
       <div v-if="fromRegistration && canEdit" class="detail-registration-next">
         <el-button link type="primary" @click="router.push('/registration?type=invoice')">続けて登録</el-button>
       </div>
@@ -296,14 +288,14 @@ onMounted(load);
   line-height: 1.9;
   color: var(--app-secondary);
 }
-.related-details {
-  margin: 1.25rem 0;
+.related-section + .related-section {
+  margin-top: 1.25rem;
 }
-.related-details :deep(.el-collapse-item__header) {
-  font-size: var(--text-base);
+.related-section h3 {
+  margin: 0 0 8px;
+  font-size: var(--text-sm);
   font-weight: 600;
   color: var(--app-brand);
-  padding: 0 1rem;
 }
 .detail-provenance {
   margin-bottom: 1.25rem;
@@ -374,7 +366,7 @@ onMounted(load);
     justify-content: flex-start;
   }
   .detail-group .panel-body,
-  .detail-provenance .panel-body {
+  .detail-provenance :deep(.panel-body) {
     padding: 0.75rem;
   }
   :deep(.el-descriptions__label) {
