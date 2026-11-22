@@ -19,6 +19,7 @@ backups/
 lab-login.txt
 access-url.txt
 business-data/
+migration-backup/
 
 # Local test output
 test-results/

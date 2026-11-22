@@ -12,6 +12,9 @@
 - 只保留最新 14 份，更早的自动删除。运行记录见 `backup.log`（`OK` / `FAILED`）。
 - Docker Desktop 未启动或系统未运行时备份会失败，并在 `backup.log` 记录 `FAILED`。建议偶尔看一眼。
 - 想改变保存位置：设置环境变量 `TRADE_BACKUP_DIR`。
+- 第二份备份：在 `.env.lab` 写 `BACKUP_COPY_DIR=<NAS 或另一台电脑的共享文件夹>`，每次备份后会复制过去并核对校验值，同样保留最新 14 份。复制失败记为 `FAILED`，任务结果也是失败。
+- 新电脑上用 `10-register-tasks.cmd` 登记这个计划任务。
+- 整个系统搬到另一台电脑：见 `Windows启动说明.md` 第 3A 节（`09-migrate-from-backup.cmd`，账号密码保持不变）。
 
 ## 恢复演练（不影响正式数据）
 
