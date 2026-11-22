@@ -57,14 +57,12 @@ function WaitDb {
 }
 function BuildApp {
  Dc @('build','backend')
- $previousFrontend=(InvokeDocker @('images','-q',('trade-platform-frontend:'+(ImageTag)))) | Out-String
- if($previousFrontend.Trim()){Dc @('build','--build-arg',('PREVIOUS_FRONTEND_IMAGE=trade-platform-frontend:'+(ImageTag)),'frontend')}
- else{Dc @('build','frontend')}
+ # Open tabs that miss a page file of the previous build reload it (frontend/src/router/staleChunks.ts).
+ Dc @('build','frontend')
 }
 function CountsQuery { return "SELECT 'packing_rows='||(SELECT count(*) FROM t_packing_source_row)||' invoice_rows='||(SELECT count(*) FROM t_invoice_source_row)||' deadline_permits='||(SELECT count(*) FROM t_deadline_permit)||' registrations='||(SELECT count(*) FROM t_export_registration)||' users='||(SELECT count(*) FROM m_user);" }
 # Default backup location is a sibling folder of the project; override with TRADE_BACKUP_DIR.
 function BackupRootPath { if($env:TRADE_BACKUP_DIR){return $env:TRADE_BACKUP_DIR}; return Join-Path (Split-Path -Parent $Root) 'trade-platform-backups' }
-function ImageTag { $t=(Config)['IMAGE_TAG']; if($t){return $t}else{return 'lab'} }
 function ShowUrl {
  $id=((Dc @('--profile','public','ps','-q','tunnel')) | Out-String).Trim()
  if(-not $id){throw 'Tunnel is not running.'}

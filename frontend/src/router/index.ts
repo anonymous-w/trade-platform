@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { currentUser, user, ApiError } from '../api/http';
 import { installNavigationProgress } from '../composables/navigationProgress';
+import { installStaleChunkReload } from './staleChunks';
 import LoginView from '../views/LoginView.vue';
 import LayoutView from '../views/LayoutView.vue';
 const ExportList = () => import('../views/ExportList.vue');
@@ -78,6 +79,7 @@ const routes = [
 ];
 const router = createRouter({ history: createWebHistory(), routes });
 installNavigationProgress(router);
+installStaleChunkReload(router);
 router.beforeEach(async (to, from) => {
   if (to.meta.public) return true;
   // Query-only changes on the same page (type tabs, paging, search conditions) keep the session that was
