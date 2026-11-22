@@ -72,7 +72,9 @@ for (const mode of ['monitor']) {
     await nextPage(page, '/deadlines')
     const count = calls(requests, '/deadlines').length
     await page.getByRole('button', {name: '詳細', exact: true}).first().click()
-    await expect(crumbs(page)).toBeVisible()
+    // The list shows breadcrumbs too: wait for the detail page itself before going back.
+    await expect(page).toHaveURL(/\/monitor\/\d+$/)
+    await expect(page.getByRole('heading', {level: 1, name: '監視詳細'})).toBeVisible()
     await crumbs(page).getByText(mode === 'sales' ? '販売管理' : '5年間監視記載', {exact: true}).click()
     await expect(searchPanel(page).getByLabel('契約番号', {exact: true})).toHaveValue('CONTRACT')
     await expect(page.locator('.el-pager .is-active')).toHaveText('2')
@@ -116,7 +118,8 @@ test('return restores the content scroll position', async ({page}) => {
   const top = await page.locator('.content').evaluate(el => el.scrollTop)
   expect(top).toBeGreaterThan(0)
   await detail.click()
-  await expect(crumbs(page)).toBeVisible()
+  await expect(page).toHaveURL(/\/monitor\/\d+$/)
+  await expect(page.getByRole('heading', {level: 1, name: '監視詳細'})).toBeVisible()
   await crumbs(page).getByText('5年間監視記載', {exact: true}).click()
   await expect.poll(() => page.locator('.content').evaluate(el => el.scrollTop)).toBeCloseTo(top, 0)
   expect(errors).toEqual([])
