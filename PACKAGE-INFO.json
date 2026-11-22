@@ -1,6 +1,0 @@
-{
-  "created": "2026-10-19",
-  "source_commit": "d5b8c3ea4d0bf5376b1afee01973edf5858596f7",
-  "description": "Current application source plus cloud preparation files and Windows lab deployment helpers; no runtime passwords included.",
-  "docker_images": "Built on target computer, supporting its CPU architecture."
-}
