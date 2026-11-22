@@ -16,7 +16,7 @@ root = Path(__file__).resolve().parent.parent
 path = root / '.env.cloud'
 text = ('SITE_DOMAIN=' + a.domain.lower() + '\nADMIN_USER=review_admin\n'
         'ADMIN_PASSWORD=' + secrets.token_hex(24) + '\n'
-        'DB_PASSWORD=' + secrets.token_hex(24) + '\nDEMO_DATA_ENABLED=false\n')
+        'DB_PASSWORD=' + secrets.token_hex(24) + '\n')
 try:
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
 except FileExistsError:

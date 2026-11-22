@@ -4,13 +4,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, errorMessage, user } from '../api/http';
 import { displayValue } from '../api/display';
-import {
-  mainGroups,
-  relatedGroups,
-  provenanceGroup,
-  sourceNotices,
-  type RecordDetail
-} from '../businessDetailPresentation';
+import { mainGroups, provenanceGroup, sourceNotices, type RecordDetail } from '../businessDetailPresentation';
 import { usePageNavigation } from '../composables/pageNavigation';
 import RecordActions from '../components/RecordActions.vue';
 import RelatedRecords from '../components/RelatedRecords.vue';
@@ -23,7 +17,6 @@ const data = ref<RecordDetail | null>(null),
   busy = ref(false),
   failure = ref('');
 const groups = computed(() => (data.value ? mainGroups(data.value) : []));
-const related = computed(() => (data.value ? relatedGroups(data.value) : []));
 const provenance = computed(() => (data.value ? provenanceGroup(data.value) : null));
 const fromRegistration = computed(() => route.query.from === 'registration');
 const notices = computed(() => (data.value ? sourceNotices(data.value) : []));
@@ -115,16 +108,6 @@ onMounted(load);
         <ul>
           <li v-for="notice in notices" :key="notice">{{ notice }}</li>
         </ul>
-      </CollapsiblePanel>
-      <CollapsiblePanel v-if="related.length" class="related-details" title="関連する書類・補足情報">
-        <section v-for="section in related" :key="section.key" class="related-section">
-          <h3>{{ section.title }}</h3>
-          <el-descriptions :column="1" border
-            ><el-descriptions-item v-for="field in section.items" :key="field.key" :label="field.label"
-              ><span class="business-value">{{ field.value }}</span></el-descriptions-item
-            ></el-descriptions
-          >
-        </section>
       </CollapsiblePanel>
       <RelatedRecords
         v-if="data.record && !data.record.deleted_at"
@@ -287,15 +270,6 @@ onMounted(load);
   margin: 0;
   line-height: 1.9;
   color: var(--app-secondary);
-}
-.related-section + .related-section {
-  margin-top: 1.25rem;
-}
-.related-section h3 {
-  margin: 0 0 8px;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--app-brand);
 }
 .detail-provenance {
   margin-bottom: 1.25rem;

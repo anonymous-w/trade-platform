@@ -393,18 +393,16 @@ test('source details show readable Japanese business groups, exact values and no
   expect(state.errors).toEqual([])
 })
 
-test('invoice details separate contract signatory, invoice recipient and related business information',async({page})=>{
+test('invoice details show the contract party and exact amounts without empty prototype fields',async({page})=>{
   const state=await setup(page)
-  await page.route('**/api/business-exports/details/invoice/44',route=>route.fulfill({json:{kind:'invoice',view:'invoice',record:{contract_no:'C-001',equipment_name:'商品A',model_no:'M1',manufacturer:'メーカーA',manufacturing_date:null,quantity:'2.000',quantity_unit:'SET',unit_price:'1.2300',line_amount:'2.4600',currency_code:'USD',contract_party:'契約会社A',contract_total:null},sections:[{key:'invoice',title:'インボイス情報（全列）',rows:[{invoice_id:'44',invoice_no:'INV-001',to_party:'宛先会社B',currency_code:'USD',total_amount:'2.4600',export_permit_no:'P-100'}]},{key:'containers',title:'コンテナ記録（全列・記録根拠）',rows:[{export_container_id:'8',container_type:'40HQ',record_basis:'DOCUMENTED',container_qty:'1'}]}]}}))
-  await page.goto('/exports/results/invoice/44')
+  await page.route('**/api/business-exports/details/invoice-source/44',route=>route.fulfill({json:{kind:'invoice-source',view:'invoice',record:{record_id:'44',contract_no:'C-001',equipment_name:'商品A',model_no:'M1',manufacturer:'メーカーA',manufacturing_date:null,quantity:'2.000',quantity_unit:'SET',unit_price:'1.2300',line_amount:'2.4600',currency_code:'USD',contract_party:'契約会社A',contract_total:null},sections:[{key:'source',title:'インボイス原資料（全列・元セル）',rows:[{source_id:'44',data:JSON.stringify({warnings:[]})}]},{key:'batch',title:'取込み情報（全列）',rows:[{batch_id:'3',file_name:'invoice.xlsx',sheet_name:'Sheet1'}]}]}}))
+  await page.goto('/exports/results/invoice-source/44')
   const content=page.locator('.business-detail')
   await expect(content).toContainText('契約会社A')
   await expect(content).toContainText('米ドル')
   await expect(content).toContainText('セット')
   await expect(content).toContainText('1.2300')
-  await page.getByRole('button',{name:'関連する書類・補足情報',exact:true}).click()
-  for(const value of ['インボイス宛先','宛先会社B','輸出許可番号','P-100','コンテナ情報の区分','書類記載'])await expect(content).toContainText(value)
-  for(const key of ['invoice_id','export_container_id','record_basis','（全列）'])await expect(content).not.toContainText(key)
+  for(const text of ['インボイス番号','インボイス合計','関連する書類・補足情報','（全列）'])await expect(content).not.toContainText(text)
   expect(state.errors).toEqual([])
 })
 

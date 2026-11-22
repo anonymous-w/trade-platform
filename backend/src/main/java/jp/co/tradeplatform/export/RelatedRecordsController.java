@@ -79,8 +79,7 @@ public class RelatedRecordsController {
     String value = contract.strip();
     if (value.isEmpty()
         || value.length() > 200
-        || !Set.of("", "invoice-source", "source", "registration", "deadline", "export", "invoice")
-            .contains(kind))
+        || !Set.of("", "invoice-source", "source", "registration", "deadline").contains(kind))
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "契約番号を確認してください");
     var today = DeadlineStatus.today();
     Map<String, Object> args =

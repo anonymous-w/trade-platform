@@ -29,51 +29,29 @@ public class BusinessExportController {
 
   private static final String PACKING =
       """
-      SELECT 'registration'::text AS kind, r.registration_id AS record_id, NULL::bigint AS export_id,
+      SELECT 'registration'::text AS kind, r.registration_id AS record_id,
         r.contract_no, NULL::text AS line_no, r.equipment_name, r.model_no, r.manufacturer, r.part_name,
         r.quantity::text, NULL::text AS quantity_unit, r.width_mm::text, r.depth_mm::text, r.height_mm::text,
         r.weight_kg::text, r.volume_m3::text, r.container_text, r.departure_port, r.destination_port,
         NULL::text AS file_name, NULL::text AS sequence_no, NULL::text AS freight_amount
       FROM t_export_registration r WHERE r.deleted_at IS NULL
       UNION ALL
-      SELECT 'source', r.source_id, NULL::bigint, r.contract_no, r.source_row::text,
+      SELECT 'source', r.source_id, r.contract_no, r.source_row::text,
         r.equipment_name, r.model_no, NULL::text, r.part_name,
         r.data->>'quantity', r.data->>'quantityUnit', r.data->>'widthMm', r.data->>'depthMm',
         r.data->>'heightMm', r.data->>'weightKg', r.data->>'volumeM3', r.data->>'containerText',
         r.data->>'departurePort', r.data->>'destinationPort', b.file_name,
         COALESCE(NULLIF(r.data->>'sequenceNo',''),NULLIF(r.data->'rawCells'->'C'->>'value','')), r.data->>'freightAmount'
       FROM v_packing_source_row r JOIN t_packing_import_batch b ON b.batch_id=r.batch_id WHERE r.deleted_at IS NULL
-      UNION ALL
-      SELECT 'export', COALESCE(p.packing_id,-ei.export_item_id), e.export_id, e.contract_no,
-        p.line_no::text, ei.equipment_name, ei.model_no, product.manufacturer, p.part_name,
-        CASE WHEN p.packing_id IS NULL THEN ei.quantity::text ELSE p.pcs::text END,
-        CASE WHEN p.packing_id IS NULL THEN NULL::text ELSE 'PCS' END,
-        p.width_mm::text, p.length_mm::text, p.height_mm::text, p.gross_weight_kg::text, p.volume_m3::text,
-        (SELECT string_agg(c.container_type || ' × ' || c.container_qty || ' (' || c.record_basis || ')', ', ' ORDER BY c.export_container_id)
-         FROM t_export_container c WHERE c.export_id=e.export_id), e.ship_from, e.ship_to, NULL::text,
-        p.line_no::text, NULL::text
-      FROM t_export e JOIN t_export_item ei ON ei.export_id=e.export_id
-        LEFT JOIN m_product product ON product.product_id=ei.product_id
-        LEFT JOIN t_packing_list p ON p.export_id=e.export_id AND p.export_item_id=ei.export_item_id
       """;
-  // Invoice results come only from actual invoice records; no packing/manual projections.
+  // Invoice results come only from imported or manually registered invoice lines.
   private static final String INVOICE =
       """
-      SELECT 'invoice'::text AS kind, COALESCE(d.invoice_detail_id,-i.invoice_id) AS record_id, e.export_id,
-        COALESCE(NULLIF(i.contract_no,''),e.contract_no) AS contract_no, d.line_no::text AS line_no,
-        d.item_name AS equipment_name, d.model_no, product.manufacturer, NULL::text AS manufacture_year,
-        d.quantity::text, d.unit_code AS quantity_unit, d.unit_price::text, d.line_amount::text,
-        NULL::text AS contract_total, i.total_amount::text AS invoice_total, i.currency_code, i.invoice_no,
-        d.line_no::text AS sequence_no, NULL::text AS manufacturing_date, NULL::text AS contract_party
-      FROM t_invoice i JOIN t_export e ON e.export_id=i.export_id
-        LEFT JOIN t_invoice_detail d ON d.invoice_id=i.invoice_id AND d.export_id=i.export_id
-        LEFT JOIN t_export_item ei ON ei.export_id=d.export_id AND ei.export_item_id=d.export_item_id
-        LEFT JOIN m_product product ON product.product_id=ei.product_id
-      UNION ALL
-      SELECT 'invoice-source', r.source_id, NULL::bigint, r.contract_no, r.source_row::text,
-        r.goods,r.model_no,r.maker,NULL::text,r.quantity::text,r.quantity_unit,r.unit_price::text,
-        r.line_amount::text,r.contract_total::text,NULL::text,r.currency_code,NULL::text,
-        r.sequence_no,r.manufacturing_date,r.contract_party
+      SELECT 'invoice-source'::text AS kind, r.source_id AS record_id, r.contract_no,
+        r.source_row::text AS line_no, r.goods AS equipment_name, r.model_no, r.maker AS manufacturer,
+        r.quantity::text AS quantity, r.quantity_unit, r.unit_price::text AS unit_price,
+        r.line_amount::text AS line_amount, r.contract_total::text AS contract_total, r.currency_code,
+        r.sequence_no, r.manufacturing_date, r.contract_party
       FROM v_invoice_source_row r WHERE r.deleted_at IS NULL
       """;
 
@@ -151,7 +129,7 @@ public class BusinessExportController {
                 + sortSql
                 + " "
                 + order.toUpperCase(Locale.ROOT)
-                + " NULLS LAST,contract_no ASC NULLS LAST,kind,record_id,export_id NULLS FIRST"
+                + " NULLS LAST,contract_no ASC NULLS LAST,kind,record_id"
                 + " LIMIT :limit OFFSET :offset",
             args);
     // Aggregate the same filtered dataset before pagination, never the repeated Excel contract
@@ -219,11 +197,11 @@ public class BusinessExportController {
   @GetMapping("/details/{kind}/{id}")
   public Map<String, Object> detail(
       @PathVariable String kind, @PathVariable long id, Authentication auth) {
-    if (!Set.of("registration", "source", "export", "invoice", "invoice-source").contains(kind)
+    if (!Set.of("registration", "source", "invoice-source").contains(kind)
         || id == 0
         || id == Long.MIN_VALUE)
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "記録が見つかりません");
-    String view = kind.equals("invoice") || kind.equals("invoice-source") ? "invoice" : "packing";
+    String view = kind.equals("invoice-source") ? "invoice" : "packing";
     Map<String, Object> p = new HashMap<>(Map.of("kind", kind, "id", id));
     var found =
         db.queryForList(
@@ -279,90 +257,6 @@ public class BusinessExportController {
               "手入力データ（全列）",
               "SELECT * FROM t_export_registration WHERE registration_id=:id",
               p);
-      case "export", "invoice" -> {
-        p.put("exportId", record.get("export_id"));
-        section(
-            sections, "export", "輸出案件（全列）", "SELECT * FROM t_export WHERE export_id=:exportId", p);
-        if (kind.equals("export")) {
-          if (id > 0) {
-            section(
-                sections,
-                "packing",
-                "選択した包装明細（全列）",
-                "SELECT * FROM t_packing_list WHERE packing_id=:id",
-                p);
-            section(
-                sections,
-                "packingHeader",
-                "パッキングリスト情報（全列）",
-                "SELECT h.* FROM t_packing_list_header h JOIN t_packing_list r ON"
-                    + " r.export_id=h.export_id AND r.packing_list_id=h.packing_list_id WHERE"
-                    + " r.packing_id=:id",
-                p);
-            p.put(
-                "itemId",
-                db.queryForObject(
-                    "SELECT export_item_id FROM t_packing_list WHERE packing_id=:id",
-                    p,
-                    Long.class));
-          } else p.put("itemId", -id);
-        } else {
-          long invoiceId;
-          if (id > 0) {
-            section(
-                sections,
-                "invoiceLine",
-                "選択したインボイス明細（全列）",
-                "SELECT * FROM t_invoice_detail WHERE invoice_detail_id=:id",
-                p);
-            var line =
-                db.queryForList(
-                        "SELECT invoice_id,export_item_id FROM t_invoice_detail WHERE"
-                            + " invoice_detail_id=:id",
-                        p)
-                    .getFirst();
-            invoiceId = ((Number) line.get("invoice_id")).longValue();
-            p.put("itemId", line.get("export_item_id"));
-          } else invoiceId = -id;
-          p.put("invoiceId", invoiceId);
-          section(
-              sections,
-              "invoice",
-              "インボイス情報（全列）",
-              "SELECT * FROM t_invoice WHERE invoice_id=:invoiceId AND export_id=:exportId",
-              p);
-        }
-        if (p.get("itemId") != null) {
-          section(
-              sections,
-              "equipment",
-              "設備情報（全列）",
-              "SELECT * FROM t_export_item WHERE export_item_id=:itemId AND export_id=:exportId",
-              p);
-          section(
-              sections,
-              "product",
-              "関連商品マスタ（全列）",
-              "SELECT product.* FROM m_product product JOIN t_export_item e ON"
-                  + " e.product_id=product.product_id WHERE e.export_item_id=:itemId AND"
-                  + " e.export_id=:exportId",
-              p);
-        }
-        section(
-            sections,
-            "containers",
-            "コンテナ記録（全列・記録根拠）",
-            "SELECT * FROM t_export_container WHERE export_id=:exportId ORDER BY"
-                + " export_container_id",
-            p);
-        section(
-            sections,
-            "order",
-            "関連受注情報（全列）",
-            "SELECT o.* FROM t_order o JOIN t_export e ON e.order_id=o.order_id AND"
-                + " e.customer_id=o.customer_id WHERE e.export_id=:exportId",
-            p);
-      }
     }
     return Map.of(
         "kind",

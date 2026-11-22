@@ -20,7 +20,6 @@ services:
       DB_PASSWORD: ${WORKBOOK_DB_PASSWORD}
       ADMIN_USER: qa_admin
       ADMIN_PASSWORD: ${WORKBOOK_ADMIN_PASSWORD:?Generate test credentials first}
-      DEMO_DATA_ENABLED: 'false'
       COOKIE_SECURE: 'false'
     ports: ['127.0.0.1:8199:8080']
     depends_on:

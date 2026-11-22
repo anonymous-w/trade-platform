@@ -24,7 +24,6 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       ADMIN_USER: ${ADMIN_USER}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
-      DEMO_DATA_ENABLED: 'false'
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       DOCUMENT_STORAGE: /data/documents
     volumes:

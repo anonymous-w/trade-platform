@@ -91,7 +91,7 @@ try {
  if($Action -eq 'init') {
   if(Test-Path $EnvFile){Write-Host '.env.lab already exists; nothing changed.';exit 0}
   $pw=RandomHex;$db=RandomHex
-  WriteUtf8 $EnvFile "DB_PASSWORD=$db`nADMIN_USER=lab_admin`nADMIN_PASSWORD=$pw`nDEMO_DATA_ENABLED=false`nWEB_PORT=8088`nCOOKIE_SECURE=false`n"
+  WriteUtf8 $EnvFile "DB_PASSWORD=$db`nADMIN_USER=lab_admin`nADMIN_PASSWORD=$pw`nWEB_PORT=8088`nCOOKIE_SECURE=false`n"
   WriteUtf8 (Join-Path $Root 'lab-login.txt') "Username: lab_admin`nPassword: $pw`nRole: application administrator`nKeep this file private. Do not share .env.lab.`n"
   Write-Host 'Initialized. Login credentials are in lab-login.txt. Existing data has not been modified.'
   exit 0

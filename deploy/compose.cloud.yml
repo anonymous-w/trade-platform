@@ -27,7 +27,6 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env.cloud}
       ADMIN_USER: ${ADMIN_USER:-review_admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env.cloud}
-      DEMO_DATA_ENABLED: ${DEMO_DATA_ENABLED:-false}
       DOCUMENT_STORAGE: /data/documents
       COOKIE_SECURE: 'true'
     volumes:

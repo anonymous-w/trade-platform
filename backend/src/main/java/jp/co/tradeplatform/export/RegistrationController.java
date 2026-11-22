@@ -120,7 +120,7 @@ public class RegistrationController {
     // Serialize registration saves; stabilize the existing sources during the check.
     db.query("SELECT pg_advisory_xact_lock(47182592)", Map.of(), rs -> {});
     db.getJdbcTemplate()
-        .execute("LOCK TABLE t_export, t_packing_source_row, t_deadline_contract IN SHARE MODE");
+        .execute("LOCK TABLE t_packing_source_row, t_deadline_contract IN SHARE MODE");
     p.addValue("id", id == null ? -1L : id);
     boolean found =
         Boolean.TRUE.equals(
@@ -128,7 +128,6 @@ public class RegistrationController {
                 """
                 SELECT EXISTS (
                   SELECT 1 FROM t_export_registration WHERE contract_no=:contract AND registration_id<>:id
-                  UNION ALL SELECT 1 FROM t_export WHERE btrim(contract_no)=:contract
                   UNION ALL SELECT 1 FROM v_packing_source_row WHERE btrim(contract_no)=:contract
                 )
                 """,
