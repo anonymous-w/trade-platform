@@ -6,6 +6,8 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { ElMessage, ElMessageBox, type TableInstance } from 'element-plus';
 import { useRoute, useRouter } from 'vue-router';
 import { api, errorMessage, query, user } from '../api/http';
+import type { DeletedRow, Paged } from '../api/types';
+import type { TableColumn } from '../searchOutput';
 import { displayValue } from '../api/display';
 import RecordActions from '../components/RecordActions.vue';
 import PurgeHistory from '../components/PurgeHistory.vue';
@@ -28,7 +30,7 @@ const labels: Record<string, string> = {
   deadline: '5年間監視'
 };
 const canWrite = computed(() => user.value?.roles.includes('ROLE_ADMIN')),
-  rows = ref<any[]>([]),
+  rows = ref<DeletedRow[]>([]),
   total = ref(0),
   page = ref(1),
   keyword = ref(''),
@@ -38,11 +40,11 @@ const canWrite = computed(() => user.value?.roles.includes('ROLE_ADMIN')),
   appliedKeyword = ref('');
 let sequence = 0;
 const tableRef = ref<TableInstance>(),
-  selected = ref<any[]>([]);
+  selected = ref<DeletedRow[]>([]);
 const purging = ref(false),
   historyRevision = ref(0);
 let lastRowToggle: { key: string; selected: boolean; at: number } | null = null;
-function selectionChanged(value: any[]) {
+function selectionChanged(value: DeletedRow[]) {
   selected.value = value;
 }
 function clearSelection() {
@@ -51,13 +53,13 @@ function clearSelection() {
   tableRef.value?.clearSelection();
   selected.value = [];
 }
-function rowKey(row: any) {
+function rowKey(row: DeletedRow) {
   return row.kind + ':' + row.id;
 }
-function rowSelected(row: any) {
+function rowSelected(row: DeletedRow) {
   return selected.value.some(item => rowKey(item) === rowKey(row));
 }
-function rowClass({ row }: { row: any }) {
+function rowClass({ row }: { row: DeletedRow }) {
   return [
     rowSelected(row) ? 'deleted-selected-row' : '',
     canWrite.value && !busy.value && !purging.value ? 'deleted-clickable-row' : ''
@@ -65,7 +67,7 @@ function rowClass({ row }: { row: any }) {
     .filter(Boolean)
     .join(' ');
 }
-function toggleRow(row: any, column: any, event: MouseEvent) {
+function toggleRow(row: DeletedRow, column: TableColumn | undefined, event: MouseEvent) {
   if (
     !canWrite.value ||
     busy.value ||
@@ -155,7 +157,7 @@ async function load() {
   selected.value = [];
   tableRef.value?.clearSelection();
   try {
-    const result = await api<any>(
+    const result = await api<Paged<DeletedRow>>(
       '/business-records/deleted?' + query({ keyword: appliedKeyword.value, type: type.value, page: page.value - 1 })
     );
     if (current !== sequence) return;
@@ -224,7 +226,7 @@ function formatDate(value: unknown) {
 function changePage(value: number) {
   void navigate({ page: value, keyword: appliedKeyword.value });
 }
-function openDetail(row: any) {
+function openDetail(row: DeletedRow) {
   void router.push({
     path: row.kind === 'deadline' ? `/monitor/${row.id}` : `/exports/results/${row.kind}/${row.id}`,
     query: { returnTo: route.fullPath }

@@ -6,24 +6,25 @@ import { api, download, errorMessage, query, canImportData } from '../api/http';
 import ImportFilePicker from './ImportFilePicker.vue';
 import ImportPreviewSummary from './ImportPreviewSummary.vue';
 import WorkbookSourceRows from './WorkbookSourceRows.vue';
+import type { ImportSaved, Paged, SourceRow, WorkbookBatch, WorkbookPreview } from '../api/types';
 const props = defineProps<{ kind: 'packing' | 'invoice' }>(),
   router = useRouter();
 const endpoint = computed(() => (props.kind === 'packing' ? '/imports/packing' : '/imports/invoices')),
   title = computed(() => (props.kind === 'packing' ? 'パッキングリスト集計' : 'インボイス集計'));
 const canUpload = computed(canImportData);
 const file = ref<File | null>(null),
-  preview = ref<any>(null),
+  preview = ref<WorkbookPreview | null>(null),
   busy = ref(false),
   ack = ref(false),
   failure = ref(''),
-  saved = ref<any>(null),
+  saved = ref<ImportSaved | null>(null),
   tab = ref('all'),
   previewPage = ref(1);
 // Import history is open by default so recent imports are visible without an extra click.
 const historyExpanded = ref<string[]>(['history']);
-const batches = ref<any[]>([]),
+const batches = ref<WorkbookBatch[]>([]),
   batch = ref<number>(),
-  rows = ref<any[]>([]),
+  rows = ref<SourceRow[]>([]),
   total = ref(0),
   historyBusy = ref(false),
   page = ref(1),
@@ -33,7 +34,7 @@ let applied = '',
   sequence = 0;
 const previewRows = computed(() =>
   (preview.value?.rows || []).filter(
-    (r: any) =>
+    r =>
       tab.value === 'all' ||
       (tab.value === 'review' && r.warnings?.length) ||
       (tab.value === 'errors' && r.errors?.length)
@@ -87,21 +88,23 @@ async function parse() {
   }
 }
 async function save() {
-  if (!canSave.value || !file.value) return;
+  const current = preview.value;
+  if (!canSave.value || !file.value || !current) return;
   busy.value = true;
   failure.value = '';
   try {
     const body = new FormData();
     body.append('file', file.value);
-    body.append('previewHash', preview.value.fileHash);
-    body.append('validationToken', preview.value.validationToken || '');
+    body.append('previewHash', current.fileHash);
+    body.append('validationToken', current.validationToken || '');
     body.append('acknowledgeReview', 'true');
-    saved.value = await api(endpoint.value, { method: 'POST', body });
+    const result = await api<ImportSaved>(endpoint.value, { method: 'POST', body });
+    saved.value = result;
     preview.value = null;
     ack.value = false;
     ElMessage.success('原資料を保存しました');
     await loadBatches();
-    batch.value = saved.value.batchId;
+    batch.value = result.batchId;
     page.value = 1;
     keyword.value = '';
     applied = '';
@@ -116,7 +119,7 @@ async function save() {
 }
 async function loadBatches() {
   try {
-    batches.value = await api<any[]>(endpoint.value + '/batches');
+    batches.value = await api<WorkbookBatch[]>(endpoint.value + '/batches');
   } catch (e) {
     ElMessage.error(errorMessage(e));
   }
@@ -128,7 +131,7 @@ async function loadRows() {
   if (!batch.value) return;
   historyBusy.value = true;
   try {
-    const d = await api<any>(
+    const d = await api<Paged<SourceRow>>(
       endpoint.value +
         `/batches/${batch.value}/rows?` +
         query({ page: page.value - 1, size: 20, keyword: applied, reviewOnly: reviewOnly.value })

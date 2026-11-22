@@ -2,13 +2,14 @@
 import { computed, nextTick, onBeforeUnmount, provide, ref, shallowRef, watch } from 'vue';
 import { ElMessage, type TableInstance } from 'element-plus';
 import { api, errorMessage, query } from '../api/http';
-import { outputSelectionKey, outputCsv, type OutputField } from '../searchOutput';
+import { outputSelectionKey, outputCsv, type OutputField, type TableColumn } from '../searchOutput';
+import type { DataRow, Paged } from '../api/types';
 const props = defineProps<{
-  rows: any[];
+  rows: DataRow[];
   total: number;
   endpoint: string;
   filters: Record<string, unknown>;
-  id: (row: any) => string;
+  id: (row: DataRow) => string;
   fields: OutputField[];
   title: string;
   loading?: boolean;
@@ -24,11 +25,11 @@ const table = shallowRef<TableInstance | null>(null),
 let abort: AbortController | undefined;
 const count = computed(() => (all.value ? Math.max(0, props.total - excluded.value.size) : chosen.value.size));
 let lastRowToggle: { key: string; selected: boolean; at: number } | null = null;
-function selected(row: any) {
+function selected(row: DataRow) {
   const key = props.id(row);
   return all.value ? !excluded.value.has(key) : chosen.value.has(key);
 }
-function choose(row: any, value: boolean) {
+function choose(row: DataRow, value: boolean) {
   const key = props.id(row);
   if (all.value) {
     value ? excluded.value.delete(key) : excluded.value.add(key);
@@ -36,16 +37,16 @@ function choose(row: any, value: boolean) {
     value ? chosen.value.add(key) : chosen.value.delete(key);
   }
 }
-function setRow(row: any, value: boolean) {
+function setRow(row: DataRow, value: boolean) {
   choose(row, value);
   table.value?.toggleRowSelection(row, value);
 }
-function rowClass({ row }: { row: any }) {
+function rowClass({ row }: { row: DataRow }) {
   return [selected(row) ? 'output-selected-row' : '', !busy.value && !props.loading ? 'output-clickable-row' : '']
     .filter(Boolean)
     .join(' ');
 }
-function onRowClick(row: any, column: any, event: MouseEvent) {
+function onRowClick(row: DataRow, column: TableColumn | undefined, event: MouseEvent) {
   if (
     busy.value ||
     props.loading ||
@@ -85,17 +86,17 @@ const selection = {
     table.value = value;
     if (value) void sync();
   },
-  rowKey: (row: any) => props.id(row),
-  isSelected: (row: any) => selected(row),
-  toggle: (row: any) => setRow(row, !selected(row)),
+  rowKey: (row: DataRow) => props.id(row),
+  isSelected: (row: DataRow) => selected(row),
+  toggle: (row: DataRow) => setRow(row, !selected(row)),
   onRowClick,
   rowClass,
-  onSelect: (rows: any[], row: any) =>
+  onSelect: (rows: DataRow[], row: DataRow) =>
     choose(
       row,
       rows.some(item => props.id(item) === props.id(row))
     ),
-  onSelectAll: (rows: any[]) => {
+  onSelectAll: (rows: DataRow[]) => {
     const keys = new Set(rows.map(props.id));
     for (const row of props.rows) choose(row, keys.has(props.id(row)));
   }
@@ -168,12 +169,12 @@ async function output(print = false) {
   progress.value = 0;
   abort = new AbortController();
   try {
-    const rows: any[] = [],
+    const rows: DataRow[] = [],
       seen = new Set<string>();
     let fetched = 0,
       page = 0;
     do {
-      const data = await api<any>(endpoint + '?' + query({ ...filters, page, size: 100 }), {
+      const data = await api<Paged<DataRow>>(endpoint + '?' + query({ ...filters, page, size: 100 }), {
         headers: { 'X-Export-Values': 'text' },
         signal: abort.signal
       });
@@ -199,7 +200,7 @@ async function output(print = false) {
       const style = doc.createElement('style');
       const columns = fields.filter(field => !field.printNote),
         notes = fields.filter(field => field.printNote),
-        text = (row: any, field: OutputField) => (field.value ? field.value(row) : row[field.key]);
+        text = (row: DataRow, field: OutputField) => (field.value ? field.value(row) : row[field.key]);
       style.textContent = `@page{size:${columns.length > 12 ? 'A3' : 'A4'} landscape;margin:10mm}body{font-family:"Yu Gothic","Meiryo",sans-serif;color:#192d41;font-size:9px}h1{font-size:17px;margin:0 0 8px}p{font-size:10px}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #bcc6cf;padding:5px;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere}th{background:#edf1f5}thead{display:table-header-group}tr{break-inside:avoid}button{margin-bottom:10px;padding:8px 18px}.print-notes{margin-top:14px}.print-notes h2{font-size:1.1em;margin:0 0 6px}.print-note{display:grid;grid-template-columns:9em 1fr;gap:10px;padding:5px 0;border-top:1px solid #d5dde5}.print-note:last-child{border-bottom:1px solid #d5dde5}.print-note b{font-weight:600}.print-note div{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}@media print{button{display:none}}`;
       doc.head.append(style);
       const heading = doc.createElement('h1');

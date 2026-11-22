@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus';
 import { api, errorMessage, user, canImportData } from '../api/http';
+import type { Registration, Saved } from '../api/types';
 import { emptyRegistration, registrationGroups } from '../registrationFields';
 import { useUnsavedChanges } from '../composables/unsavedChanges';
 import BackButton from '../components/BackButton.vue';
@@ -47,7 +48,7 @@ async function load() {
   busy.value = true;
   failure.value = '';
   try {
-    const data = await api<any>('/export-registrations/' + route.params.id);
+    const data = await api<Registration>('/export-registrations/' + route.params.id);
     editable.value = data.canEdit === true;
     for (const key of Object.keys(form.value)) form.value[key] = data[key] == null ? '' : String(data[key]);
     version.value = data.version;
@@ -75,7 +76,7 @@ async function save() {
   busy.value = true;
   failure.value = '';
   try {
-    const saved = await api<any>('/export-registrations' + (editing.value ? '/' + route.params.id : ''), {
+    const saved = await api<Saved>('/export-registrations' + (editing.value ? '/' + route.params.id : ''), {
       method: editing.value ? 'PUT' : 'POST',
       body: JSON.stringify({ ...form.value, version: version.value })
     });

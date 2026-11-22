@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus';
 import { api, canImportData, errorMessage } from '../api/http';
+import type { Saved } from '../api/types';
 import { emptyManual, manualGroups, type ManualType } from '../manualRegistrationFields';
 import { multiplyAmounts } from '../decimalAmount';
 import { useUnsavedChanges } from '../composables/unsavedChanges';
@@ -87,7 +88,7 @@ async function save() {
   busy.value = true;
   failure.value = '';
   try {
-    const saved = await api<any>('/manual-registrations/' + props.kind, {
+    const saved = await api<Saved>('/manual-registrations/' + props.kind, {
       method: 'POST',
       body: JSON.stringify({ fields: form.value, calculateTotal: props.kind === 'invoice' && automaticTotal.value })
     });

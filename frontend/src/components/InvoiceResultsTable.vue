@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ExportRow } from '../api/types';
 import { inject } from 'vue';
 import { outputSelectionKey } from '../searchOutput';
 const outputSelection = inject(outputSelectionKey, undefined);
@@ -7,8 +8,14 @@ import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
 import { displayValue, formatAmount } from '../api/display';
 import { currencyLabel, unitLabel } from '../exportResultFields';
 import { tableOrder, type SortOrder } from '../composables/listQuery';
-const props = defineProps<{ rows: any[]; busy: boolean; offset?: number; sortKey?: string; sortOrder?: SortOrder }>();
-const emit = defineEmits<{ detail: [row: any]; sort: [key: string, order: SortOrder | null] }>();
+const props = defineProps<{
+  rows: ExportRow[];
+  busy: boolean;
+  offset?: number;
+  sortKey?: string;
+  sortOrder?: SortOrder;
+}>();
+const emit = defineEmits<{ detail: [row: ExportRow]; sort: [key: string, order: SortOrder | null] }>();
 // Header sorting is done by the server across all pages; the table only reports the clicked column.
 function onSortChange({ prop, order }: { prop: string; order: string | null }) {
   emit('sort', prop, order === 'ascending' ? 'asc' : order === 'descending' ? 'desc' : null);
@@ -47,7 +54,7 @@ const currencyCaption = computed(() =>
     :scrollbar-tabindex="0"
     :max-height="560"
     empty-text="該当するデータがありません"
-    :row-key="(r: any) => `${r.kind}:${r.record_id}`"
+    :row-key="(r: ExportRow) => `${r.kind}:${r.record_id}`"
     :default-sort="sortKey ? { prop: sortKey, order: tableOrder(sortOrder || 'asc') } : undefined"
     @sort-change="onSortChange"
   >

@@ -11,20 +11,22 @@ import { ElMessage } from 'element-plus';
 import RelatedRecords from '../components/RelatedRecords.vue';
 import CollapsiblePanel from '../components/CollapsiblePanel.vue';
 import { noticeText } from '../businessDetailPresentation';
+import type { DeadlineDetail, DeadlineRecord, DeadlineSourceData, DeadlineYear, ImportFile } from '../api/types';
 import { cleanYearText, daysText, deadlineLabel, deadlineTagTypes, yearDaysLeft, yearStatus } from '../deadlineStatus';
 const detailColumns = useDetailColumns();
 const route = useRoute(),
   router = useRouter(),
   { listTarget, returningToDeleted } = usePageNavigation();
-const data = ref<any>(null),
+const data = ref<DeadlineDetail | null>(null),
   busy = ref(false),
   error = ref('');
 const fromRegistration = computed(() => route.query.from === 'registration');
 // Reminder status of one yearly record from its recorded dates and the server's business date.
-const statusOf = (row: any) =>
-  yearStatus(row.source_due_date, row.manual_completed_date || row.source_completed_date, data.value.today);
-const record = computed(() => data.value?.record || {}),
-  source = computed(() => record.value.source_data || {}),
+// Year rows only exist once the detail has loaded.
+const statusOf = (row: DeadlineYear) =>
+  yearStatus(row.source_due_date, row.manual_completed_date || row.source_completed_date, data.value!.today);
+const record = computed((): Partial<DeadlineRecord> => data.value?.record ?? {}),
+  source = computed((): DeadlineSourceData => record.value.source_data ?? {}),
   // Source notices say what to check, without the spreadsheet row.
   warnings = computed(() => [
     ...new Set(
@@ -38,14 +40,14 @@ async function load() {
   busy.value = true;
   error.value = '';
   try {
-    data.value = await api<any>('/deadlines/' + route.params.id);
+    data.value = await api<DeadlineDetail>('/deadlines/' + route.params.id);
   } catch (e) {
     error.value = errorMessage(e);
   } finally {
     busy.value = false;
   }
 }
-async function file(a: any) {
+async function file(a: ImportFile) {
   try {
     await download('/imports/deadlines/' + a.import_id + '/file', a.file_name);
   } catch (e) {

@@ -3,9 +3,10 @@ import { computed, ref } from 'vue';
 import { displayValue } from '../api/display';
 import { useDetailColumns } from '../composables/detailColumns';
 import ImportReviewDialog from './ImportReviewDialog.vue';
-const props = defineProps<{ kind: 'packing' | 'invoice'; rows: any[]; loading?: boolean }>();
+import type { SourceRow } from '../api/types';
+const props = defineProps<{ kind: 'packing' | 'invoice'; rows: SourceRow[]; loading?: boolean }>();
 const columns = useDetailColumns(),
-  selected = ref<any>(null);
+  selected = ref<SourceRow | null>(null);
 const packing = [
   ['sequenceNo', '明細番号', 84],
   ['contractNo', '契約番号', 140],
@@ -41,8 +42,8 @@ const invoice = [
 const fields = computed(() => (props.kind === 'packing' ? packing : invoice));
 const cells = computed(() =>
   Object.entries(selected.value?.rawCells || {}).map(([column, value]) => ({
-    cell: column + selected.value.sourceRow,
-    ...(value as any)
+    cell: column + selected.value!.sourceRow,
+    ...value
   }))
 );
 </script>

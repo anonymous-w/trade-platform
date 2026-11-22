@@ -2,15 +2,16 @@
 import TableHorizontalScroll from './TableHorizontalScroll.vue';
 import { ref, watch } from 'vue';
 import { api, errorMessage } from '../api/http';
+import type { Paged, PurgeRow, RecordEvent } from '../api/types';
 const props = defineProps<{ type: string; keyword: string; revision: number }>(),
   open = ref<string[]>([]),
-  rows = ref<any[]>([]),
+  rows = ref<PurgeRow[]>([]),
   total = ref(0),
   page = ref(1),
   busy = ref(false),
   failure = ref(''),
   dialog = ref(false),
-  events = ref<any[]>([]),
+  events = ref<RecordEvent[]>([]),
   title = ref(''),
   eventFailure = ref(''),
   eventBusy = ref(false);
@@ -37,7 +38,7 @@ async function load() {
   failure.value = '';
   try {
     const q = new URLSearchParams({ type: props.type, keyword: props.keyword, page: String(page.value - 1) });
-    const data = await api<any>('/business-records/purge-history?' + q);
+    const data = await api<Paged<PurgeRow>>('/business-records/purge-history?' + q);
     if (current === sequence) {
       rows.value = data.rows;
       total.value = data.total;
@@ -48,7 +49,7 @@ async function load() {
     if (current === sequence) busy.value = false;
   }
 }
-async function history(row: any) {
+async function history(row: PurgeRow) {
   const current = ++eventSequence;
   title.value = '操作履歴 · ' + (row.contract_no || '—');
   events.value = [];
@@ -56,7 +57,7 @@ async function history(row: any) {
   dialog.value = true;
   eventBusy.value = true;
   try {
-    const data = await api<any[]>(`/business-records/${row.kind}/${row.record_id}/history`);
+    const data = await api<RecordEvent[]>(`/business-records/${row.kind}/${row.record_id}/history`);
     if (current === eventSequence) events.value = data;
   } catch (e) {
     if (current === eventSequence) eventFailure.value = errorMessage(e);

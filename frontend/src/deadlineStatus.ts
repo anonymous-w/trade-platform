@@ -1,5 +1,7 @@
 // Reminder status of 5-year monitoring records. Based only on the dates recorded in the system
 // (a reminder, not a legal judgement). Computed by the server; see DeadlineStatus.java.
+import type { DeadlineRow, DeadlineYearSummary } from './api/types';
+
 export type DeadlineStatus = 'OVERDUE' | 'SOON' | 'SCHEDULED' | 'DONE' | 'NONE';
 
 export const SOON_DAYS = 30;
@@ -55,12 +57,18 @@ export function cleanYearText(text: unknown): string {
 }
 
 /** One-line summary of a year for lists: recorded dates first, otherwise the record text. */
-export function yearSummary(item: any): string {
+export function yearSummary(item: DeadlineYearSummary | undefined): string {
   if (!item) return '—';
   const completed = item.manualCompleted || item.completed;
   const planned = item.manualPlanned || item.planned;
   const parts = [item.due && `期限 ${item.due}`, completed ? `完了 ${completed}` : planned && `予定 ${planned}`];
   return parts.filter(Boolean).join(' ・ ') || cleanYearText(item.text).replace(/\s+/g, ' ') || '—';
+}
+
+/** The yearly records of a list row (years_json arrives as JSON text). */
+export function deadlineYears(row: DeadlineRow): DeadlineYearSummary[] {
+  const value = typeof row.years_json === 'string' ? JSON.parse(row.years_json || '[]') : row.years_json;
+  return Array.isArray(value) ? value : [];
 }
 
 export function yearDaysLeft(due: string | null, today: string): number | null {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ExportRow } from '../api/types';
 import { inject } from 'vue';
 import { outputSelectionKey } from '../searchOutput';
 import { displayValue, formatAmount } from '../api/display';
@@ -6,16 +7,16 @@ import { currencyLabel, unitLabel } from '../exportResultFields';
 import RecordCard from './RecordCard.vue';
 
 /** Phone layout of the export list (invoice / packing list). Same rows, selection and detail as the tables. */
-defineProps<{ rows: any[]; type: 'invoice' | 'packing'; busy: boolean }>();
-defineEmits<{ detail: [row: any] }>();
+defineProps<{ rows: ExportRow[]; type: 'invoice' | 'packing'; busy: boolean }>();
+defineEmits<{ detail: [row: ExportRow] }>();
 const selection = inject(outputSelectionKey, undefined);
-const quantity = (row: any) =>
+const quantity = (row: ExportRow) =>
   row.quantity == null || row.quantity === ''
     ? '—'
     : displayValue(row.quantity) + (row.quantity_unit ? ' ' + unitLabel(row.quantity_unit) : '');
-const source = (row: any) =>
+const source = (row: ExportRow) =>
   row.kind === 'registration' || (row.kind === 'invoice-source' && !row.source_batch_id) ? '手入力' : '';
-const dimensions = (row: any) =>
+const dimensions = (row: ExportRow) =>
   [row.width_mm, row.depth_mm, row.height_mm].some(v => v != null && v !== '')
     ? [row.width_mm, row.depth_mm, row.height_mm].map(displayValue).join(' × ') + ' mm'
     : '—';

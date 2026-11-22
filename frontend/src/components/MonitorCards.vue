@@ -1,12 +1,13 @@
 <script setup lang="ts">
+import type { DeadlineRow } from '../api/types';
 import { displayValue } from '../api/display';
 import type { OutputSelection } from '../searchOutput';
 import { daysText, deadlineLabel, deadlineTagTypes, type DeadlineStatus } from '../deadlineStatus';
 import RecordCard from './RecordCard.vue';
 
 /** Phone layout of the 5-year monitoring list: status and next recorded deadline first. */
-defineProps<{ rows: any[]; busy: boolean; selection: OutputSelection }>();
-defineEmits<{ detail: [row: any] }>();
+defineProps<{ rows: DeadlineRow[]; busy: boolean; selection: OutputSelection }>();
+defineEmits<{ detail: [row: DeadlineRow] }>();
 </script>
 <template>
   <div class="monitor-cards" v-loading="busy">
@@ -32,7 +33,7 @@ defineEmits<{ detail: [row: any] }>();
       <div v-if="row.next_due_date" class="card-due">
         次の期限 <b>{{ row.next_due_date }}</b>（{{ row.next_due_year }}年目）<span
           class="card-days"
-          :class="{ overdue: row.days_left < 0, soon: row.deadline_status === 'SOON' }"
+          :class="{ overdue: (row.days_left ?? 0) < 0, soon: row.deadline_status === 'SOON' }"
           >{{ daysText(row.days_left) }}</span
         >
       </div>

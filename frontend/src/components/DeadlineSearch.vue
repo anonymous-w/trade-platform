@@ -20,9 +20,11 @@ import {
   deadlineLabel,
   deadlineTagTypes,
   SOON_DAYS,
+  deadlineYears,
   yearSummary,
   type DeadlineStatus
 } from '../deadlineStatus';
+import type { DeadlineRow, Paged } from '../api/types';
 type Conditions = { contract: string; permit: string; product: string; model: string };
 const router = useRouter(),
   route = useRoute();
@@ -51,7 +53,7 @@ const form = reactive(readConditions()),
   applied = reactive({ ...form });
 const scopeBatch = ref(readBatch()),
   statusFilter = ref(readStatus()),
-  rows = ref<any[]>([]),
+  rows = ref<DeadlineRow[]>([]),
   total = ref(0),
   page = ref(queryPage(route.query)),
   sortKey = ref(readSort()),
@@ -74,7 +76,7 @@ async function load() {
   const request = ++seq;
   busy.value = true;
   try {
-    const d = await api<any>('/deadlines?' + query({ ...filters.value, page: page.value - 1 }));
+    const d = await api<Paged<DeadlineRow>>('/deadlines?' + query({ ...filters.value, page: page.value - 1 }));
     if (request === seq) {
       rows.value = d.rows;
       total.value = d.total;
@@ -154,8 +156,8 @@ watch(
   }
 );
 // Lists show one line per year (dates first); the full record text is on the detail page.
-function annual(row: any, year: number) {
-  return yearSummary(JSON.parse(row.years_json || '[]').find((entry: any) => entry.year === year));
+function annual(row: DeadlineRow, year: number) {
+  return yearSummary(deadlineYears(row).find(entry => entry.year === year));
 }
 useCachedQuery(load);
 </script>

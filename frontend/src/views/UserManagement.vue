@@ -6,10 +6,11 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus';
 import { api, errorMessage, logout, query, user } from '../api/http';
+import type { Paged, UserAuditRow, UserRow } from '../api/types';
 import { passwordPlaceholder, passwordValidationMessage } from '../passwordRules';
 const router = useRouter(),
   canManage = computed(() => user.value?.roles.includes('ROLE_ADMIN'));
-const rows = ref<any[]>([]),
+const rows = ref<UserRow[]>([]),
   total = ref(0),
   page = ref(1),
   busy = ref(false),
@@ -33,12 +34,12 @@ const dialog = ref(false),
     version: 1
   });
 const passwordDialog = ref(false),
-  passwordTarget = ref<any>(null),
+  passwordTarget = ref<UserRow | null>(null),
   password = ref(''),
   passwordError = ref(''),
   resetting = ref(false);
 const auditOpen = ref<string[]>([]),
-  auditRows = ref<any[]>([]),
+  auditRows = ref<UserAuditRow[]>([]),
   auditTotal = ref(0),
   auditPage = ref(1),
   auditBusy = ref(false),
@@ -83,7 +84,7 @@ async function load() {
   busy.value = true;
   failure.value = '';
   try {
-    const data = await api<any>('/admin/users?' + query({ ...applied, page: page.value - 1 }));
+    const data = await api<Paged<UserRow>>('/admin/users?' + query({ ...applied, page: page.value - 1 }));
     if (current !== sequence) return;
     const last = Math.max(1, Math.ceil(data.total / 20));
     if (page.value > last) {
@@ -112,7 +113,7 @@ function clearSearch() {
   Object.assign(search, { keyword: '', role: '', status: 'all' });
   submitSearch();
 }
-function open(row?: any) {
+function open(row?: UserRow) {
   editing.value = !!row;
   Object.assign(form, {
     userId: row?.userId || '',
@@ -163,14 +164,15 @@ async function save() {
     saving.value = false;
   }
 }
-function openPassword(row: any) {
+function openPassword(row: UserRow) {
   passwordTarget.value = row;
   password.value = '';
   passwordError.value = '';
   passwordDialog.value = true;
 }
 async function resetPassword() {
-  if (resetting.value || !canManage.value) return;
+  const target = passwordTarget.value;
+  if (resetting.value || !canManage.value || !target) return;
   if (!validPassword(password.value)) {
     passwordError.value = passwordValidationMessage(password.value);
     return;
@@ -179,7 +181,7 @@ async function resetPassword() {
   passwordError.value = '';
   try {
     await ElMessageBox.confirm(
-      passwordTarget.value.userId + ' のパスワードを再設定します。既存のログインは無効になります。',
+      target.userId + ' のパスワードを再設定します。既存のログインは無効になります。',
       'パスワード再設定の確認',
       {
         customClass: 'record-confirm-dialog',
@@ -188,14 +190,14 @@ async function resetPassword() {
         type: 'warning'
       }
     );
-    await api('/admin/users/' + encodeURIComponent(passwordTarget.value.userId) + '/password', {
+    await api('/admin/users/' + encodeURIComponent(target.userId) + '/password', {
       method: 'POST',
-      body: JSON.stringify({ password: password.value, version: passwordTarget.value.version })
+      body: JSON.stringify({ password: password.value, version: target.version })
     });
     password.value = '';
     passwordDialog.value = false;
     ElMessage.success('パスワードを再設定しました');
-    if (passwordTarget.value.userId === user.value?.username) {
+    if (target.userId === user.value?.username) {
       await logout();
       await router.replace('/login');
       return;
@@ -223,7 +225,7 @@ async function loadAudit() {
   auditBusy.value = true;
   auditError.value = '';
   try {
-    const data = await api<any>('/admin/users/history?' + query({ page: auditPage.value - 1 }));
+    const data = await api<Paged<UserAuditRow>>('/admin/users/history?' + query({ page: auditPage.value - 1 }));
     if (current === auditSequence) {
       auditRows.value = data.rows;
       auditTotal.value = data.total;
@@ -234,11 +236,13 @@ async function loadAudit() {
     if (current === auditSequence) auditBusy.value = false;
   }
 }
-function changes(row: any) {
+function changes(row: UserAuditRow) {
   if (row.action === 'PASSWORD_RESET') return 'パスワードを再設定';
   try {
-    const before = typeof row.before_values === 'string' ? JSON.parse(row.before_values) : row.before_values || {},
-      after = typeof row.after_values === 'string' ? JSON.parse(row.after_values) : row.after_values || {};
+    const values = (value: unknown): Record<string, unknown> =>
+        (typeof value === 'string' ? JSON.parse(value) : value) || {},
+      before = values(row.before_values),
+      after = values(row.after_values);
     const labels: Record<string, string> = {
       userName: '氏名',
       email: 'メール',
@@ -246,11 +250,11 @@ function changes(row: any) {
       enabled: 'アカウント状態',
       importAllowed: '登録・取込み'
     };
-    const show = (key: string, value: any) =>
+    const show = (key: string, value: unknown) =>
       value == null
         ? '—'
         : key === 'roleCode'
-          ? roles[value] || value
+          ? roles[String(value)] || String(value)
           : key === 'enabled'
             ? value
               ? '利用可能'

@@ -47,7 +47,7 @@ export async function refreshCsrf() {
     });
   return csrfRequest;
 }
-export async function api<T = any>(path: string, opts: RequestInit = {}, retried = false): Promise<T> {
+export async function api<T = unknown>(path: string, opts: RequestInit = {}, retried = false): Promise<T> {
   const headers = new Headers(opts.headers);
   if (opts.body && !(opts.body instanceof FormData) && !headers.has('Content-Type'))
     headers.set('Content-Type', 'application/json');
@@ -59,7 +59,7 @@ export async function api<T = any>(path: string, opts: RequestInit = {}, retried
   const res = await request('/api' + path, { ...opts, headers });
   const businessChange = unsafe && !path.startsWith('/auth/') && !path.startsWith('/notifications');
   if (!res.ok) {
-    let info: any = {};
+    let info: { code?: string; error?: string; message?: string } = {};
     try {
       info = await res.json();
     } catch {}

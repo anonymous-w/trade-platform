@@ -1,15 +1,15 @@
 import { packingFields, invoiceFields } from './exportResultFields';
 import type { OutputField } from './searchOutput';
-import { cleanYearText, daysText, deadlineLabel, nextDueText } from './deadlineStatus';
+import { cleanYearText, daysText, deadlineLabel, nextDueText, deadlineYears } from './deadlineStatus';
+import type { DeadlineRow } from './api/types';
 export const fields = (items: [string, string][]): OutputField[] => items.map(([key, label]) => ({ key, label }));
 export const packingOutput = packingFields.filter(field => field.key !== 'sequence_no');
 export const invoiceOutput = [
   ...invoiceFields.filter(field => field.key !== 'sequence_no'),
   { key: 'currency_code', label: '通貨' }
 ];
-export function annualText(row: any, year: number) {
-  const value = typeof row.years_json === 'string' ? JSON.parse(row.years_json || '[]') : row.years_json || [];
-  const item = value.find((entry: any) => Number(entry.year) === year);
+export function annualText(row: DeadlineRow, year: number) {
+  const item = deadlineYears(row).find(entry => Number(entry.year) === year);
   if (!item) return '';
   return [
     cleanYearText(item.text),
@@ -24,11 +24,11 @@ export function annualText(row: any, year: number) {
     .join('\n');
 }
 export const monitoringOutput: OutputField[] = [
-  { key: 'deadline_status', label: '状態', value: (row: any) => deadlineLabel(row.deadline_status) },
+  { key: 'deadline_status', label: '状態', value: (row: DeadlineRow) => deadlineLabel(row.deadline_status) },
   {
     key: 'next_due_date',
     label: '次の期限',
-    value: (row: any) => (row.next_due_date ? `${nextDueText(row)} ${daysText(row.days_left)}` : '—')
+    value: (row: DeadlineRow) => (row.next_due_date ? `${nextDueText(row)} ${daysText(row.days_left)}` : '—')
   },
   ...fields([
     ['contract_no', '契約番号'],
@@ -47,7 +47,7 @@ export const monitoringOutput: OutputField[] = [
   ...[1, 2, 3, 4, 5].map(year => ({
     key: 'year' + year,
     label: year + '年目',
-    value: (row: any) => annualText(row, year)
+    value: (row: DeadlineRow) => annualText(row, year)
   })),
   ...fields([
     ['person_in_charge', '担当者'],

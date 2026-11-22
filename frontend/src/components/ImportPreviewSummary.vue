@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-const props = defineProps<{ preview: any }>();
+import type { ImportPreview } from '../api/types';
+const props = defineProps<{ preview: ImportPreview }>();
 const labels: Record<string, string> = {
   contractNo: '契約番号',
   sequenceNo: '明細番号',

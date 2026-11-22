@@ -1,22 +1,29 @@
 import type { InjectionKey } from 'vue';
 import type { TableInstance } from 'element-plus';
+import type { DataRow } from './api/types';
 export interface OutputField {
   key: string;
   label: string;
-  value?: (row: any) => unknown;
+  // Method syntax: a field written for a specific row type (e.g. DeadlineRow) still fits a DataRow list.
+  value?(row: DataRow): unknown;
   /** Long text: printed as numbered notes below the table instead of as a column (CSV keeps the column). */
   printNote?: boolean;
 }
 export interface OutputSelection {
   setTable: (table: TableInstance | null) => void;
-  onSelect: (selection: any[], row: any) => void;
-  onSelectAll: (selection: any[]) => void;
-  onRowClick: (row: any, column: any, event: MouseEvent) => void;
-  rowClass: (context: { row: any }) => string;
-  rowKey: (row: any) => string;
+  onSelect: (selection: DataRow[], row: DataRow) => void;
+  onSelectAll: (selection: DataRow[]) => void;
+  onRowClick: (row: DataRow, column: TableColumn | undefined, event: MouseEvent) => void;
+  rowClass: (context: { row: DataRow }) => string;
+  rowKey: (row: DataRow) => string;
   /** Card lists (phones) share the same selection as the tables. */
-  isSelected: (row: any) => boolean;
-  toggle: (row: any) => void;
+  isSelected: (row: DataRow) => boolean;
+  toggle: (row: DataRow) => void;
+}
+/** The parts of an Element Plus table column that row clicks look at. */
+export interface TableColumn {
+  type?: string;
+  label?: string;
 }
 export const outputSelectionKey: InjectionKey<OutputSelection> = Symbol('search-output-selection');
 export function csvCell(value: unknown) {
@@ -25,7 +32,7 @@ export function csvCell(value: unknown) {
   return '"' + text.replace(/"/g, '""') + '"';
 }
 export const numberField: OutputField = { key: '__no', label: 'No.' };
-export function outputCsv(rows: any[], fields: OutputField[]) {
+export function outputCsv(rows: DataRow[], fields: OutputField[]) {
   return (
     '\uFEFF' +
     [numberField, ...fields].map(field => csvCell(field.label)).join(',') +

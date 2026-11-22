@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ExportRow, ExportSearch } from '../api/types';
 import TableHorizontalScroll from '../components/TableHorizontalScroll.vue';
 import { computed, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -54,7 +55,7 @@ const form = reactive(readConditions()),
 const scopeSource = ref(readSource()),
   scopeBatch = ref(readBatch()),
   scopeLabel = computed(() => (scopeSource.value === 'invoice' ? 'インボイス取込分' : 'パッキングリスト取込分'));
-const rows = ref<any[]>([]),
+const rows = ref<ExportRow[]>([]),
   total = ref(0),
   page = ref(queryPage(route.query)),
   sortKey = ref(readSort(type.value)),
@@ -81,7 +82,7 @@ async function load() {
   failure.value = '';
   summaries.value = [];
   try {
-    const data = await api<any>(
+    const data = await api<ExportSearch>(
       '/business-exports?' +
         query({
           ...activeFilters.value,
@@ -196,7 +197,7 @@ watch(
     void load();
   }
 );
-function detail(row: any) {
+function detail(row: ExportRow) {
   void router.push('/exports/results/' + row.kind + '/' + row.record_id);
 }
 useCachedQuery(load);

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { displayValue } from '../api/display';
-const props = defineProps<{ source: Record<string, any> }>();
+import type { DeadlineEntry } from '../api/types';
+const props = defineProps<{ source: DeadlineEntry }>();
 const fields = [
   ['contractNo', '契約番号'],
   ['productName', '商品名'],

@@ -4,6 +4,7 @@ import { useDetailColumns } from '../composables/detailColumns';
 import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, errorMessage, user } from '../api/http';
+import type { Registration } from '../api/types';
 import { displayValue } from '../api/display';
 import { registrationGroups } from '../registrationFields';
 import RecordActions from '../components/RecordActions.vue';
@@ -12,7 +13,7 @@ import CollapsiblePanel from '../components/CollapsiblePanel.vue';
 const detailColumns = useDetailColumns();
 const route = useRoute(),
   router = useRouter(),
-  record = ref<any>(null),
+  record = ref<Registration | null>(null),
   busy = ref(false),
   failure = ref('');
 const canWrite = computed(() => user.value?.roles.includes('ROLE_ADMIN') || record.value?.canEdit === true),

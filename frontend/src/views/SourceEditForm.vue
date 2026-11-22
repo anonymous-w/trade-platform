@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus';
 import { api, errorMessage, user, canImportData } from '../api/http';
+import type { RecordMeta } from '../api/types';
 import { useUnsavedChanges } from '../composables/unsavedChanges';
 import { multiplyAmounts } from '../decimalAmount';
 import { businessToday } from '../deadlineStatus';
@@ -16,7 +17,7 @@ const route = useRoute(),
     route.query.from === 'registration'
       ? { path: detailPath, query: { from: 'registration', type: kind === 'deadline' ? 'monitor' : 'invoice' } }
       : detailPath;
-const meta = ref<any>(null),
+const meta = ref<RecordMeta | null>(null),
   form = ref<Record<string, string>>({}),
   baseline = ref<Record<string, string>>({}),
   rules = reactive<FormRules>({}),
@@ -52,7 +53,7 @@ async function load() {
   hydrating.value = true;
   automaticTotal.value = false;
   try {
-    const result = await api<any>(`/business-records/${kind}/${id}`);
+    const result = await api<RecordMeta>(`/business-records/${kind}/${id}`);
     if (result.deleted) throw new Error('削除済みの明細です。詳細画面で復元してください。');
     if (!['source', 'invoice-source', 'deadline'].includes(kind)) throw new Error('対象の編集画面を確認してください。');
     for (const field of result.schema) {

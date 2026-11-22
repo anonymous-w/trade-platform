@@ -9,21 +9,29 @@ import ImportFilePicker from './ImportFilePicker.vue';
 import ImportPreviewSummary from './ImportPreviewSummary.vue';
 import ImportReviewDialog from './ImportReviewDialog.vue';
 import DeadlineSourceFields from './DeadlineSourceFields.vue';
+import type {
+  DeadlineImport,
+  DeadlineImportResult,
+  DeadlineImportRow,
+  DeadlinePreview,
+  DeadlinePreviewRow,
+  Paged
+} from '../api/types';
 const detailColumns = useDetailColumns();
 const router = useRouter(),
   canUpload = computed(canImportData),
   canUpdate = computed(() => user.value?.roles.includes('ROLE_ADMIN'));
 const selected = ref<File | null>(null),
-  preview = ref<any>(null),
+  preview = ref<DeadlinePreview | null>(null),
   busy = ref(false),
   ack = ref(false),
-  result = ref<any>(null),
-  history = ref<any[]>([]),
+  result = ref<DeadlineImportResult | null>(null),
+  history = ref<DeadlineImport[]>([]),
   historyTotal = ref(0),
   historyPage = ref(1),
   historyBusy = ref(false),
-  details = ref<any>(null),
-  logs = ref<any[] | null>(null);
+  details = ref<DeadlinePreviewRow | null>(null),
+  logs = ref<DeadlineImportRow[] | null>(null);
 // Import history is open by default so recent imports are visible without an extra click.
 const historyExpanded = ref<string[]>(['history']);
 const failure = ref(''),
@@ -31,7 +39,7 @@ const failure = ref(''),
   previewFilter = ref('all');
 const previewRows = computed(() =>
   (preview.value?.rows || []).filter(
-    (r: any) =>
+    r =>
       previewFilter.value === 'all' ||
       (previewFilter.value === 'review' && r.data.warnings?.length) ||
       (previewFilter.value === 'errors' && r.invalid)
@@ -94,7 +102,7 @@ async function save() {
     form.append('acknowledgeReview', 'true');
     form.append(
       'decisions',
-      JSON.stringify(Object.fromEntries(preview.value.rows.map((r: any) => [r.data.sourceRow, r.action])))
+      JSON.stringify(Object.fromEntries(preview.value.rows.map(r => [r.data.sourceRow, r.action])))
     );
     result.value = await api('/imports/deadlines', { method: 'POST', body: form });
     preview.value = null;
@@ -112,7 +120,7 @@ async function save() {
 async function loadHistory() {
   historyBusy.value = true;
   try {
-    const d = await api<any>('/imports/deadlines/history?page=' + (historyPage.value - 1));
+    const d = await api<Paged<DeadlineImport>>('/imports/deadlines/history?page=' + (historyPage.value - 1));
     history.value = d.rows;
     historyTotal.value = d.total;
   } catch (e) {
@@ -121,16 +129,16 @@ async function loadHistory() {
     historyBusy.value = false;
   }
 }
-async function file(row: any) {
+async function file(row: DeadlineImport) {
   try {
     await download('/imports/deadlines/' + row.import_id + '/file', row.file_name);
   } catch (e) {
     ElMessage.error(errorMessage(e));
   }
 }
-async function showLogs(row: any) {
+async function showLogs(row: DeadlineImport) {
   try {
-    logs.value = await api<any[]>('/imports/deadlines/' + row.import_id + '/rows');
+    logs.value = await api<DeadlineImportRow[]>('/imports/deadlines/' + row.import_id + '/rows');
   } catch (e) {
     ElMessage.error(errorMessage(e));
   }

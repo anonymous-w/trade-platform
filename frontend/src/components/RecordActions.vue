@@ -3,6 +3,7 @@ import { computed, h, onBeforeUnmount, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { api, errorMessage, user } from '../api/http';
+import type { RecordMeta } from '../api/types';
 const props = defineProps<{
     kind: string;
     id: string | number;
@@ -39,7 +40,7 @@ async function act(restore = false) {
   if (busy.value || props.disabled || !allowed.value) return;
   busy.value = true;
   try {
-    const meta = await api<any>(`/business-records/${props.kind}/${props.id}`);
+    const meta = await api<RecordMeta>(`/business-records/${props.kind}/${props.id}`);
     if (props.version != null && Number(props.version) !== meta.version)
       throw new Error('他の操作で変更されています。詳細を再読込みしてください。');
     const name = meta.fields.equipmentName || meta.fields.goods || meta.fields.productName;
