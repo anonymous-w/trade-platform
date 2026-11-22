@@ -50,7 +50,8 @@ cd frontend && npx vue-tsc --noEmit            # 类型检查（strict）
 cd frontend && npx playwright test             # 前端画面测试（接口为模拟数据）
 
 # 后端接口测试（backend/src/test/java/**/*IT.java）：登录・CSRF・权限、检索、手工登记、
-# 编辑的版本检查、删除・复原・完全删除、5年監視提醒、通知。使用内存中的临时 PostgreSQL，不碰正式数据。
+# 编辑的版本检查、删除・复原・完全删除、5年監視提醒、通知，以及三种 Excel 导入（用合成工作簿：
+# 预览→确认→保存、重复文件、错误行、原文件保存）。使用内存中的临时 PostgreSQL，不碰正式数据。
 docker compose -f tests/integration/compose.backend-it.yml run --rm it
 docker compose -f tests/integration/compose.backend-it.yml down
 ```

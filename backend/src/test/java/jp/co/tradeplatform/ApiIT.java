@@ -3,187 +3,19 @@ package jp.co.tradeplatform;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
-import java.net.CookieManager;
-import java.net.CookiePolicy;
-import java.net.URI;
-import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.server.LocalServerPort;
 
 /**
  * The HTTP API as the browser uses it: session login, CSRF token, permissions and the main business
- * flows, against a real PostgreSQL with all migrations. Run with
- * tests/integration/compose.backend-it.yml. Every test uses its own contract number and accounts,
- * so tests do not depend on each other.
+ * flows. Every test uses its own contract number and accounts, so tests do not depend on each
+ * other.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-class ApiIT {
-  private static final String PASSWORD = "Synthetic-pass-1";
-
-  @LocalServerPort int port;
-  @Autowired ObjectMapper json;
-
-  @Value("${app.admin-user}")
-  String adminUser;
-
-  @Value("${app.admin-password}")
-  String adminPassword;
-
-  record Res(int status, JsonNode body) {
-    String error() {
-      return body == null ? "" : body.path("error").asText();
-    }
-  }
-
-  /** One browser: keeps the session cookie and sends the CSRF token with every change. */
-  final class Client {
-    private final HttpClient http;
-
-    Client() {
-      var cookies = new CookieManager();
-      cookies.setCookiePolicy(CookiePolicy.ACCEPT_ALL);
-      http = HttpClient.newBuilder().cookieHandler(cookies).build();
-    }
-
-    Res get(String path) throws Exception {
-      return send(HttpRequest.newBuilder(uri(path)).GET());
-    }
-
-    Res post(String path, Object body) throws Exception {
-      return change("POST", path, body, true);
-    }
-
-    Res put(String path, Object body) throws Exception {
-      return change("PUT", path, body, true);
-    }
-
-    Res delete(String path, Object body) throws Exception {
-      return change("DELETE", path, body, true);
-    }
-
-    Res change(String method, String path, Object body, boolean withCsrf) throws Exception {
-      var request =
-          HttpRequest.newBuilder(uri(path))
-              .header("Content-Type", "application/json")
-              .method(method, HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)));
-      if (withCsrf) request.header("X-XSRF-TOKEN", csrf());
-      return send(request);
-    }
-
-    Res login(String user, String password) throws Exception {
-      String form =
-          "username="
-              + URLEncoder.encode(user, StandardCharsets.UTF_8)
-              + "&password="
-              + URLEncoder.encode(password, StandardCharsets.UTF_8);
-      return send(
-          HttpRequest.newBuilder(uri("/api/auth/login"))
-              .header("Content-Type", "application/x-www-form-urlencoded")
-              .header("X-XSRF-TOKEN", csrf())
-              .POST(HttpRequest.BodyPublishers.ofString(form)));
-    }
-
-    private String csrf() throws Exception {
-      return get("/api/auth/csrf").body().path("token").asText();
-    }
-
-    private URI uri(String path) {
-      return URI.create("http://localhost:" + port + path);
-    }
-
-    private Res send(HttpRequest.Builder request) throws Exception {
-      var response = http.send(request.build(), HttpResponse.BodyHandlers.ofString());
-      String text = response.body();
-      JsonNode body =
-          text == null || text.isBlank() || !text.trim().matches("^[\\[{].*")
-              ? null
-              : json.readTree(text);
-      return new Res(response.statusCode(), body);
-    }
-  }
-
-  // ---- helpers ----
-
-  private static String unique(String prefix) {
-    return prefix + "-" + UUID.randomUUID().toString().substring(0, 8);
-  }
-
-  private static LocalDate today() {
-    return LocalDate.now(ZoneId.of("Asia/Tokyo"));
-  }
-
-  private Client admin() throws Exception {
-    Client c = new Client();
-    assertThat(c.login(adminUser, adminPassword).status()).isEqualTo(200);
-    return c;
-  }
-
-  private void createUser(Client admin, String id, boolean importAllowed) throws Exception {
-    var body = new LinkedHashMap<String, Object>();
-    body.put("userId", id);
-    body.put("userName", "Synthetic " + id);
-    body.put("email", null);
-    body.put("roleCode", "USER");
-    body.put("enabled", true);
-    body.put("importAllowed", importAllowed);
-    body.put("password", PASSWORD);
-    assertThat(admin.post("/api/admin/users", body).status()).isEqualTo(200);
-  }
-
-  private JsonNode account(Client admin, String id) throws Exception {
-    var rows = admin.get("/api/admin/users?keyword=" + id).body().path("rows");
-    return StreamSupport.stream(rows.spliterator(), false)
-        .filter(r -> r.path("userId").asText().equals(id))
-        .findFirst()
-        .orElseThrow();
-  }
-
-  private static Map<String, Object> invoice(String contract) {
-    return Map.of(
-        "fields",
-        Map.of(
-            "contractNo", contract,
-            "goods", "Synthetic lathe",
-            "currencyCode", "JPY",
-            "quantity", "3",
-            "unitPrice", "1.10"),
-        "calculateTotal",
-        true);
-  }
-
-  private long registerInvoice(Client c, String contract) throws Exception {
-    Res res = c.post("/api/manual-registrations/invoice", invoice(contract));
-    assertThat(res.status()).as(res.error()).isEqualTo(200);
-    return res.body().path("id").asLong();
-  }
-
-  private JsonNode search(Client c, String type, String contract) throws Exception {
-    Res res = c.get("/api/business-exports?type=" + type + "&contract=" + contract);
-    assertThat(res.status()).isEqualTo(200);
-    return res.body();
-  }
-
-  private long version(Client c, String kind, long id) throws Exception {
-    return c.get("/api/business-records/" + kind + "/" + id).body().path("version").asLong();
-  }
-
-  // ---- tests ----
+class ApiIT extends ApiTestSupport {
 
   @Test
   void anonymousRequestsNeedALogin() throws Exception {
