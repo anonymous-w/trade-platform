@@ -27,7 +27,6 @@ services:
       DB_PASSWORD: it-only-password
       ADMIN_USER: it_admin
       ADMIN_PASSWORD: it-admin-password-123
-      DOCUMENT_STORAGE: /tmp/it-documents
     command: mvn -B -Pit verify
     depends_on:
       db: {condition: service_healthy}

@@ -27,10 +27,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env.cloud}
       ADMIN_USER: ${ADMIN_USER:-review_admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env.cloud}
-      DOCUMENT_STORAGE: /data/documents
       COOKIE_SECURE: 'true'
-    volumes:
-      - cloud_documents:/data/documents
     depends_on:
       db: {condition: service_healthy}
     networks: [appnet]
@@ -58,7 +55,6 @@ services:
     networks: [appnet]
 volumes:
   cloud_database:
-  cloud_documents:
   cloud_tls:
   cloud_caddy_config:
 networks:

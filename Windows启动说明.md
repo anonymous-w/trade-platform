@@ -50,7 +50,7 @@ C:\trade-platform-windows\
 **旧电脑：**
 
 1. 通知用户暂停录入，然后双击 `08-backup.cmd` 做一次最新备份。
-2. 把备份文件夹 `D:\platform\trade-platform-backups\<日期-时间>\`（内含 `database.dump`、`documents`、`manifest.txt`）用可信方式复制到新电脑。
+2. 把备份文件夹 `D:\platform\trade-platform-backups\<日期-时间>\`（内含 `database.dump`、`manifest.txt`）用可信方式复制到新电脑。
 3. 新电脑确认正常前，旧电脑不要删除任何东西，可随时切回。
 
 **新电脑：**
@@ -59,7 +59,6 @@ C:\trade-platform-windows\
 2. 在代码根目录新建文件夹 `migration-backup`，把整个备份文件夹放进去：
    ```text
    C:\trade-platform-windows\migration-backup\20261122-123002\database.dump
-   C:\trade-platform-windows\migration-backup\20261122-123002\documents\
    C:\trade-platform-windows\migration-backup\20261122-123002\manifest.txt
    ```
 3. 双击 `01-initialize.cmd`（生成本机设置文件）。
@@ -108,7 +107,7 @@ C:\trade-platform-windows\
 
 ## 6. 数据、备份与同步
 
-数据卷为 `trade-lab_lab_database` 与 `trade-lab_lab_documents`。程序停止或重新构建不会删除数据。
+数据（含导入的 Excel 原文件）全部在数据卷 `trade-lab_lab_database` 中。程序停止或重新构建不会删除数据。
 
 每日备份及恢复方法见 `docs/BACKUP-RESTORE.md`。备份默认保存在本机代码文件夹旁的 `trade-platform-backups`。如果要再自动复制一份到 NAS、共享文件夹或另一台电脑，在 `.env.lab` 中加一行：
 

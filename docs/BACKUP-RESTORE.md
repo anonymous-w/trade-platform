@@ -1,4 +1,4 @@
-# 数据备份与恢复（2026-11-20）
+# 数据备份与恢复
 
 ## 自动备份
 
@@ -7,8 +7,8 @@
 - 备份位置：`D:\platform\trade-platform-backups\<日期-时间>\`（项目文件夹之外）。Docker 的数据库实际存放在 C 盘，备份放在 D 盘，任一块硬盘损坏都还有另一份。
 - 每份备份包含：
   - `database.dump`：PostgreSQL 完整备份（`pg_dump -Fc`，生成后已用 `pg_restore -l` 校验可读）
-  - `documents\`：附件文件卷
   - `manifest.txt`：SHA-256、大小、主要表的行数
+- 三种 Excel 导入的原文件保存在数据库中，所以 `database.dump` 就是系统的全部数据。2026-11-22 之前的备份里还有一个空的 `documents\` 文件夹，可以忽略。
 - 只保留最新 14 份，更早的自动删除。运行记录见 `backup.log`（`OK` / `FAILED`）。
 - Docker Desktop 未启动或系统未运行时备份会失败，并在 `backup.log` 记录 `FAILED`。建议偶尔看一眼。
 - 想改变保存位置：设置环境变量 `TRADE_BACKUP_DIR`。
@@ -46,4 +46,3 @@ docker exec trade-lab-db-1 rm -f /tmp/restore.dump
 Invoke-Expression "$compose up -d backend frontend"
 ```
 
-附件：把备份中的 `documents\` 内容复制回后端容器的 `/data/documents`（目前附件卷为空）。

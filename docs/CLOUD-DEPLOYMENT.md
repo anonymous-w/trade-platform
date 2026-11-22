@@ -65,4 +65,4 @@ chmod 700 backups
 (umask 077; docker compose --env-file .env.cloud -p trade-review -f deploy/compose.cloud.yml exec -T db pg_dump -U trade_user -d trade_platform -Fc > "backups/review-$(date +%Y%m%d-%H%M%S).dump")
 ```
 
-验收资料包含数据库内原始 Excel，其他附件可能位于 cloud_documents 卷；仅备份数据库不能替代附件卷备份。备份应复制到服务器之外并验证恢复。不要执行 `down -v`，这会删除业务数据卷。修改 `.env.cloud` 中 ADMIN_PASSWORD 不会改变已有用户的密码；初始化账号仅在空用户表时创建。
+导入的原始 Excel 保存在数据库中，备份数据库即可。备份应复制到服务器之外并验证恢复。不要执行 `down -v`，这会删除业务数据卷。修改 `.env.cloud` 中 ADMIN_PASSWORD 不会改变已有用户的密码；初始化账号仅在空用户表时创建。

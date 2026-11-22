@@ -236,14 +236,7 @@ onMounted(load);
   font-weight: 500;
   white-space: normal;
 }
-.detail-actions {
-  grid-column: 1/-1;
-  justify-content: flex-end;
-  gap: 8px;
-  border-top: 1px solid var(--app-divider);
-  padding-top: 14px;
-  margin-top: -2px;
-}
+
 .detail-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -336,9 +329,7 @@ onMounted(load);
     grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
     gap: 16px;
   }
-  .detail-actions {
-    justify-content: flex-start;
-  }
+
   .detail-group .panel-body,
   .detail-provenance :deep(.panel-body) {
     padding: 0.75rem;

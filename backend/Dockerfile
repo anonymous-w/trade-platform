@@ -6,7 +6,7 @@ COPY src ./src
 RUN mvn -q test package
 FROM eclipse-temurin:21-jre
 WORKDIR /app
-RUN useradd -u 10001 -m appuser && mkdir -p /data/documents && chown appuser:appuser /data/documents
+RUN useradd -u 10001 -m appuser
 COPY --from=build /src/target/trade-platform-0.1.0.jar /app/app.jar
 USER appuser
 EXPOSE 8080

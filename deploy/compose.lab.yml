@@ -25,9 +25,6 @@ services:
       ADMIN_USER: ${ADMIN_USER}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
-      DOCUMENT_STORAGE: /data/documents
-    volumes:
-      - lab_documents:/data/documents
     depends_on:
       db: {condition: service_healthy}
   frontend:
@@ -46,4 +43,3 @@ services:
     depends_on: [frontend]
 volumes:
   lab_database:
-  lab_documents:

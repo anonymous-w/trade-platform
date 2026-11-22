@@ -55,7 +55,7 @@ docker compose -f tests/integration/compose.backend-it.yml run --rm it
 docker compose -f tests/integration/compose.backend-it.yml down
 ```
 
-`tests/integration/compose.workbooks.yml` 是用实际 Excel 工作簿验证导入的隔离测试环境（端口 8188，数据库在内存中，停止即清空）。
+`tests/integration/compose.workbooks.yml` 是隔离的 QA 环境（端口 8188，数据库在内存中，停止即清空），用于上线前在浏览器中确认。
 
 ## 5. 目录
 
@@ -66,7 +66,7 @@ docker compose -f tests/integration/compose.backend-it.yml down
 ├── deploy/             compose.lab.yml（正式运行）、compose.cloud.yml + Caddyfile（云端，未启用）
 ├── docs/               备份恢复、数据库表、通知、期限管理表导入等说明
 ├── scripts/            lab.ps1（运行脚本本体）、init-cloud-env.py
-└── tests/integration/  实际工作簿导入的隔离测试环境
+└── tests/integration/  QA 环境（compose.workbooks.yml）与后端接口测试环境（compose.backend-it.yml）
 ```
 
 ## 6. 接口概览

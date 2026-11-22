@@ -1,6 +1,6 @@
 ﻿param(
  [ValidateSet('init','start','migrate','public','local','stop','status','backup','url','tasks')][string]$Action='status',
- # migrate: a daily backup folder (database.dump + documents + manifest.txt). Default: <project>\migration-backup
+ # migrate: a daily backup folder (database.dump + manifest.txt). Default: <project>\migration-backup
  [string]$From=''
 )
 $ErrorActionPreference='Stop'
@@ -116,8 +116,9 @@ try {
     $latest=Get-ChildItem $source -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^\d{8}-\d{6}$' } | Sort-Object Name -Descending | Select-Object -First 1
     if($latest){$source=$latest.FullName}
    }
-   $dump=Join-Path $source 'database.dump';$docs=Join-Path $source 'documents';$manifest=Join-Path $source 'manifest.txt'
-   if(-not (Test-Path $dump) -or -not (Test-Path $manifest)){throw "No backup found in $source. Copy one backup folder (database.dump, documents, manifest.txt) there first."}
+   # Imported Excel files are stored in the database, so the dump is the whole system.
+   $dump=Join-Path $source 'database.dump';$manifest=Join-Path $source 'manifest.txt'
+   if(-not (Test-Path $dump) -or -not (Test-Path $manifest)){throw "No backup found in $source. Copy one backup folder (database.dump, manifest.txt) there first."}
    $m=@{}
    foreach($line in Get-Content $manifest){ foreach($pair in ($line -split ' ')){ if($pair -match '^([a-z_0-9]+)=(.*)$'){ $m[$Matches[1]]=$Matches[2] } } }
    if((Get-FileHash $dump -Algorithm SHA256).Hash.ToLowerInvariant() -ne $m['database_sha256']){throw 'Backup checksum mismatch: database.dump is damaged or incomplete. Copy the backup folder again.'}
@@ -136,12 +137,6 @@ try {
    foreach($pair in ($counts -split ' ')){
     $k,$v=$pair -split '=',2
     if($m.ContainsKey($k) -and $m[$k] -ne $v){throw "Restored $k=$v does not match the backup ($($m[$k]))."}
-   }
-   Dc @('create','backend')
-   if((Test-Path $docs) -and (Get-ChildItem $docs -Force | Select-Object -First 1)) {
-    $backend=((Dc @('ps','-a','-q','backend')) | Out-String).Trim()
-    InvokeDocker @('cp',($docs+'/.'),($backend+':/data/documents'))
-    Dc @('run','--rm','--no-deps','--user','0','--entrypoint','chown','backend','-R','10001:10001','/data/documents')
    }
    WriteUtf8 (Join-Path $Root 'lab-login.txt') "Accounts were moved unchanged from backup $($m['created']).`nSign in with the same user names and passwords as on the previous PC.`n(ADMIN_PASSWORD in .env.lab is only used for an empty database.)`n"
    Write-Host "Migrated: $counts"
@@ -212,9 +207,6 @@ try {
      InvokeDocker @('exec',$id,'sh','-c','pg_restore -l /tmp/daily-backup.dump > /dev/null')
      InvokeDocker @('cp',($id+':/tmp/daily-backup.dump'),(Join-Path $dir 'database.dump'))
     } finally { & docker exec $id rm -f /tmp/daily-backup.dump | Out-Null }
-    $backend=((Dc @('ps','-q','backend')) | Out-String).Trim()
-    if($backend){ InvokeDocker @('cp',($backend+':/data/documents'),(Join-Path $dir 'documents')) }
-    else { New-Item -ItemType Directory -Force (Join-Path $dir 'documents') | Out-Null }
     $counts=(InvokeDocker @('exec',$id,'psql','-U','trade_user','-d','trade_platform','-At','-c',(CountsQuery)) | Out-String).Trim()
     $hash=(Get-FileHash (Join-Path $dir 'database.dump') -Algorithm SHA256).Hash.ToLowerInvariant()
     $size=(Get-Item (Join-Path $dir 'database.dump')).Length
