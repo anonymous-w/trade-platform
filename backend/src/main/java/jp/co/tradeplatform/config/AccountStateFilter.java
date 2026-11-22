@@ -8,20 +8,51 @@ import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/** Keeps existing form-login/session handling; revokes obsolete account sessions on the next API request. */
+/**
+ * Keeps existing form-login/session handling; revokes obsolete account sessions on the next API
+ * request.
+ */
 public class AccountStateFilter extends OncePerRequestFilter {
- public static final String VERSION="trade.account.version";
- private final JdbcTemplate db;
- public AccountStateFilter(JdbcTemplate db){this.db=db;}
- @Override protected void doFilterInternal(HttpServletRequest request,HttpServletResponse response,FilterChain chain)throws ServletException,IOException{
-  var authentication=SecurityContextHolder.getContext().getAuthentication();
-  if(request.getRequestURI().startsWith("/api/")&&authentication!=null&&authentication.isAuthenticated()&&!(authentication instanceof AnonymousAuthenticationToken)){
-   var accounts=db.queryForList("SELECT enabled_flg,role_code,auth_version FROM m_user WHERE user_id=?",authentication.getName());
-   var session=request.getSession(false);Object version=session==null?null:session.getAttribute(VERSION);
-   boolean valid=!accounts.isEmpty()&&Boolean.TRUE.equals(accounts.getFirst().get("enabled_flg"))&&version instanceof Number&&((Number)version).longValue()==((Number)accounts.getFirst().get("auth_version")).longValue()
-    &&authentication.getAuthorities().stream().anyMatch(a->a.getAuthority().equals("ROLE_"+accounts.getFirst().get("role_code")));
-   if(!valid){if(session!=null)session.invalidate();SecurityContextHolder.clearContext();response.setStatus(401);response.setContentType("application/json;charset=UTF-8");response.getWriter().write("{\"error\":\"アカウント情報が変更されました。再度ログインしてください\"}");return;}
+  public static final String VERSION = "trade.account.version";
+  private final JdbcTemplate db;
+
+  public AccountStateFilter(JdbcTemplate db) {
+    this.db = db;
   }
-  chain.doFilter(request,response);
- }
+
+  @Override
+  protected void doFilterInternal(
+      HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+      throws ServletException, IOException {
+    var authentication = SecurityContextHolder.getContext().getAuthentication();
+    if (request.getRequestURI().startsWith("/api/")
+        && authentication != null
+        && authentication.isAuthenticated()
+        && !(authentication instanceof AnonymousAuthenticationToken)) {
+      var accounts =
+          db.queryForList(
+              "SELECT enabled_flg,role_code,auth_version FROM m_user WHERE user_id=?",
+              authentication.getName());
+      var session = request.getSession(false);
+      Object version = session == null ? null : session.getAttribute(VERSION);
+      boolean valid =
+          !accounts.isEmpty()
+              && Boolean.TRUE.equals(accounts.getFirst().get("enabled_flg"))
+              && version instanceof Number
+              && ((Number) version).longValue()
+                  == ((Number) accounts.getFirst().get("auth_version")).longValue()
+              && authentication.getAuthorities().stream()
+                  .anyMatch(
+                      a -> a.getAuthority().equals("ROLE_" + accounts.getFirst().get("role_code")));
+      if (!valid) {
+        if (session != null) session.invalidate();
+        SecurityContextHolder.clearContext();
+        response.setStatus(401);
+        response.setContentType("application/json;charset=UTF-8");
+        response.getWriter().write("{\"error\":\"アカウント情報が変更されました。再度ログインしてください\"}");
+        return;
+      }
+    }
+    chain.doFilter(request, response);
+  }
 }
