@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatDateTime } from '../dateTime';
 import { ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useRouter } from 'vue-router';
 import { api, errorMessage, user } from '../api/http';
@@ -37,7 +38,8 @@ const labels: Record<string, string> = {
   DATA_UPDATE: 'データ更新',
   DATA_DELETE: 'データ削除',
   OPERATION_FAILED: '操作失敗',
-  DEADLINE: '期限のお知らせ'
+  DEADLINE: '期限のお知らせ',
+  SYSTEM: 'システム'
 };
 let timer: ReturnType<typeof setInterval> | undefined,
   disposed = false,
@@ -113,15 +115,6 @@ async function remove(item?: Notice) {
 function visible() {
   if (!document.hidden) void poll();
 }
-function date(value: string) {
-  return new Date(value).toLocaleString('ja-JP', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
-}
 watch(opened, value => {
   if (value && !saving.value) void refresh();
 });
@@ -195,7 +188,7 @@ onBeforeUnmount(() => {
             >
             <span class="notification-message">{{ item.message }}</span>
             <span class="notification-foot"
-              ><time :datetime="item.createdAt">{{ date(item.createdAt) }}</time
+              ><time :datetime="item.createdAt">{{ formatDateTime(item.createdAt) }}</time
               ><span v-if="item.link" class="notification-open">開く ›</span></span
             >
           </button>

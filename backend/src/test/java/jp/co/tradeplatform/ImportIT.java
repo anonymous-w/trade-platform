@@ -183,6 +183,29 @@ class ImportIT extends ApiTestSupport {
     assertThat(new BigDecimal(row.path("weight_kg").asText())).isEqualByComparingTo("150.5");
     assertThat(row.path("source_batch_id").asLong()).isEqualTo(batch);
 
+    // Detail timestamps are Japan time text (the server runs in UTC).
+    JsonNode batchInfo =
+        admin
+            .get("/api/business-exports/details/source/" + row.path("record_id").asLong())
+            .body()
+            .path("sections");
+    String created =
+        java.util.stream.StreamSupport.stream(batchInfo.spliterator(), false)
+            .filter(s -> s.path("key").asText().equals("batch"))
+            .findFirst()
+            .orElseThrow()
+            .path("rows")
+            .get(0)
+            .path("created_at")
+            .asText();
+    // Saved just now: the text is the current Japan time (within a couple of minutes).
+    var shown =
+        java.time.LocalDateTime.parse(
+                created, java.time.format.DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm"))
+            .atZone(java.time.ZoneId.of("Asia/Tokyo"))
+            .toInstant();
+    assertThat(java.time.Duration.between(shown, java.time.Instant.now()).abs().toMinutes())
+        .isLessThan(3);
     // The original file is kept byte for byte.
     var original = admin.download("/api/imports/packing/batches/" + batch + "/file");
     assertThat(original.statusCode()).isEqualTo(200);

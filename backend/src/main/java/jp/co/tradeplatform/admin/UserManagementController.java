@@ -53,8 +53,9 @@ public class UserManagementController {
       "SELECT user_id AS \"userId\",user_name AS \"userName\",email,role_code AS"
           + " \"roleCode\",enabled_flg AS enabled,import_allowed AS"
           + " \"importAllowed\",version,last_login_at AS \"lastLoginAt\",locked_until AS"
-          + " \"lockedUntil\",COALESCE(locked_until>CURRENT_TIMESTAMP,false) AS locked,created_at"
-          + " AS \"createdAt\",updated_at AS \"updatedAt\" FROM m_user";
+          + " \"lockedUntil\",COALESCE(locked_until>CURRENT_TIMESTAMP,false) AS"
+          + " locked,must_change_password AS \"mustChangePassword\",created_at AS"
+          + " \"createdAt\",updated_at AS \"updatedAt\" FROM m_user";
 
   private static ResponseStatusException bad(String text) {
     return new ResponseStatusException(HttpStatus.BAD_REQUEST, text);
@@ -218,8 +219,8 @@ public class UserManagementController {
             .addValue("actor", actor.getName());
     db.update(
         "INSERT INTO"
-            + " m_user(user_id,user_name,email,role_code,enabled_flg,import_allowed,password_hash,created_by,updated_by)"
-            + " VALUES(:id,:name,:email,:role,:enabled,:import,:hash,:actor,:actor)",
+            + " m_user(user_id,user_name,email,role_code,enabled_flg,import_allowed,password_hash,must_change_password,created_by,updated_by)"
+            + " VALUES(:id,:name,:email,:role,:enabled,:import,:hash,true,:actor,:actor)",
         p);
     var result = account(input.userId(), false);
     audit(input.userId(), "CREATE", Map.of(), auditValues(result), actor.getName());
@@ -287,9 +288,11 @@ public class UserManagementController {
     var before = auditValues(account(id, false));
     db.update(
         "UPDATE m_user SET"
-            + " password_hash=:hash,version=version+1,auth_version=auth_version+1,failed_count=0,locked_until=NULL,updated_by=:actor,updated_at=CURRENT_TIMESTAMP"
+            + " password_hash=:hash,version=version+1,auth_version=auth_version+1,failed_count=0,locked_until=NULL,must_change_password=:mustChange,updated_by=:actor,updated_at=CURRENT_TIMESTAMP"
             + " WHERE user_id=:id",
+        // A password set by an administrator is changed by its owner at the next sign-in.
         new MapSqlParameterSource("hash", passwords.encode(input.password()))
+            .addValue("mustChange", !id.equals(actor.getName()))
             .addValue("id", id)
             .addValue("actor", actor.getName()));
     var result = account(id, false);

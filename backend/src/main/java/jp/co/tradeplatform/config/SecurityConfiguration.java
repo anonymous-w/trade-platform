@@ -139,9 +139,11 @@ public class SecurityConfiguration {
   @RestController
   static class AuthController {
     private final ImportPermission permission;
+    private final JdbcTemplate jdbc;
 
-    AuthController(ImportPermission permission) {
+    AuthController(ImportPermission permission, JdbcTemplate jdbc) {
       this.permission = permission;
+      this.jdbc = jdbc;
     }
 
     @GetMapping("/api/auth/csrf")
@@ -157,7 +159,13 @@ public class SecurityConfiguration {
           "roles",
           a.getAuthorities().stream().map(Object::toString).toList(),
           "permissions",
-          permission.allowed(a) ? List.of("DATA_IMPORT") : List.of());
+          permission.allowed(a) ? List.of("DATA_IMPORT") : List.of(),
+          "mustChangePassword",
+          Boolean.TRUE.equals(
+              jdbc.queryForObject(
+                  "SELECT must_change_password FROM m_user WHERE user_id=?",
+                  Boolean.class,
+                  a.getName())));
     }
   }
 }

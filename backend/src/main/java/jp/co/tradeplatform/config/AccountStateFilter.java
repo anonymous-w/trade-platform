@@ -14,6 +14,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
  */
 public class AccountStateFilter extends OncePerRequestFilter {
   public static final String VERSION = "trade.account.version";
+  // Until a required password change is done, only these API calls are allowed.
+  private static final java.util.Set<String> PASSWORD_CHANGE_PATHS =
+      java.util.Set.of("/api/auth/me", "/api/auth/csrf", "/api/auth/password", "/api/auth/logout");
   private final JdbcTemplate db;
 
   public AccountStateFilter(JdbcTemplate db) {
@@ -31,7 +34,8 @@ public class AccountStateFilter extends OncePerRequestFilter {
         && !(authentication instanceof AnonymousAuthenticationToken)) {
       var accounts =
           db.queryForList(
-              "SELECT enabled_flg,role_code,auth_version FROM m_user WHERE user_id=?",
+              "SELECT enabled_flg,role_code,auth_version,must_change_password FROM m_user WHERE"
+                  + " user_id=?",
               authentication.getName());
       var session = request.getSession(false);
       Object version = session == null ? null : session.getAttribute(VERSION);
@@ -50,6 +54,16 @@ public class AccountStateFilter extends OncePerRequestFilter {
         response.setStatus(401);
         response.setContentType("application/json;charset=UTF-8");
         response.getWriter().write("{\"error\":\"アカウント情報が変更されました。再度ログインしてください\"}");
+        return;
+      }
+      if (Boolean.TRUE.equals(accounts.getFirst().get("must_change_password"))
+          && !PASSWORD_CHANGE_PATHS.contains(request.getRequestURI())
+          && !request.getRequestURI().startsWith("/api/notifications")) {
+        response.setStatus(403);
+        response.setContentType("application/json;charset=UTF-8");
+        response
+            .getWriter()
+            .write("{\"error\":\"パスワードを変更してください\",\"code\":\"PASSWORD_CHANGE_REQUIRED\"}");
         return;
       }
     }

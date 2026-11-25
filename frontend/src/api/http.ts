@@ -1,7 +1,14 @@
 import { ref } from 'vue';
 let csrfToken = '';
 let csrfRequest: Promise<void> | null = null;
-export const user = ref<{ username: string; roles: string[]; permissions?: string[] } | null>(null);
+export interface CurrentUser {
+  username: string;
+  roles: string[];
+  permissions?: string[];
+  /** Set by an administrator (new account or reset): the user must choose a new password first. */
+  mustChangePassword?: boolean;
+}
+export const user = ref<CurrentUser | null>(null);
 export function canImportData() {
   return !!(user.value?.roles.includes('ROLE_ADMIN') || user.value?.permissions?.includes('DATA_IMPORT'));
 }
@@ -70,6 +77,8 @@ export async function api<T = unknown>(path: string, opts: RequestInit = {}, ret
     }
     // A failed import may record a failure notification, but no business list changed.
     if (businessChange && res.status !== 401) window.dispatchEvent(new Event('business-operation-failed'));
+    if (res.status === 403 && info.code === 'PASSWORD_CHANGE_REQUIRED')
+      window.dispatchEvent(new Event('password-change-required'));
     if (res.status === 401 && path !== '/auth/login') {
       user.value = null;
       csrfToken = '';
@@ -106,7 +115,7 @@ export async function logout() {
   user.value = null;
 }
 export async function currentUser() {
-  const me = await api<{ username: string; roles: string[]; permissions?: string[] }>('/auth/me');
+  const me = await api<CurrentUser>('/auth/me');
   user.value = me;
   return me;
 }

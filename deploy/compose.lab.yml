@@ -25,6 +25,8 @@ services:
       ADMIN_USER: ${ADMIN_USER}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      # Warn administrators when the daily backup (scripts/lab.ps1) has not succeeded.
+      BACKUP_CHECK_ENABLED: 'true'
     depends_on:
       db: {condition: service_healthy}
   frontend:

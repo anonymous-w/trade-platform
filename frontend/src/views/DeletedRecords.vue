@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatDateTime } from '../dateTime';
 import ManagementSearchCard from '../components/ManagementSearchCard.vue';
 import DetailPageActions from '../components/DetailPageActions.vue';
 import TableHorizontalScroll from '../components/TableHorizontalScroll.vue';
@@ -209,20 +210,6 @@ function clearSearch() {
   type.value = 'all';
   void navigate({ page: 1, type: 'all', keyword: '' });
 }
-function formatDate(value: unknown) {
-  if (!value) return '—';
-  const date = new Date(String(value));
-  return Number.isNaN(date.getTime())
-    ? '—'
-    : new Intl.DateTimeFormat('ja-JP', {
-        timeZone: 'Asia/Tokyo',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit'
-      }).format(date);
-}
 function changePage(value: number) {
   void navigate({ page: value, keyword: appliedKeyword.value });
 }
@@ -331,7 +318,7 @@ watch(
               ><template #default="s">{{ displayValue(s.row.equipment_name) }}</template></el-table-column
             >
             <el-table-column label="削除日時" min-width="175"
-              ><template #default="s">{{ formatDate(s.row.deleted_at) }}</template></el-table-column
+              ><template #default="s">{{ formatDateTime(s.row.deleted_at) }}</template></el-table-column
             >
             <el-table-column prop="deleted_by" label="削除者" min-width="130" />
             <el-table-column label="操作" width="180" fixed="right"

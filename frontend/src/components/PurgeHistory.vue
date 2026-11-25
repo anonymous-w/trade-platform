@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatDateTime } from '../dateTime';
 import TableHorizontalScroll from './TableHorizontalScroll.vue';
 import { ref, watch } from 'vue';
 import { api, errorMessage } from '../api/http';
@@ -24,13 +25,6 @@ const labels: Record<string, string> = {
   actions: Record<string, string> = { UPDATE: '編集', DELETE: '削除', RESTORE: '復元', PURGE: '完全削除' };
 let sequence = 0,
   eventSequence = 0;
-function date(value: unknown) {
-  if (!value) return '—';
-  const d = new Date(String(value));
-  return Number.isNaN(d.getTime())
-    ? '—'
-    : new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', dateStyle: 'short', timeStyle: 'short' }).format(d);
-}
 async function load() {
   if (!open.value.length) return;
   const current = ++sequence;
@@ -88,7 +82,7 @@ watch(
               min-width="200"
               show-overflow-tooltip
             /><el-table-column label="完全削除日時" min-width="175"
-              ><template #default="s">{{ date(s.row.changed_at) }}</template></el-table-column
+              ><template #default="s">{{ formatDateTime(s.row.changed_at) }}</template></el-table-column
             ><el-table-column prop="changed_by" label="操作者" min-width="130" /><el-table-column
               label="操作"
               width="90"
@@ -122,7 +116,7 @@ watch(
         ><el-table-column label="操作" min-width="95"
           ><template #default="s">{{ actions[s.row.action] || '—' }}</template></el-table-column
         ><el-table-column label="日時" min-width="175"
-          ><template #default="s">{{ date(s.row.changed_at) }}</template></el-table-column
+          ><template #default="s">{{ formatDateTime(s.row.changed_at) }}</template></el-table-column
         ><el-table-column prop="changed_by" label="操作者" min-width="120" /><el-table-column
           prop="record_version"
           label="版"

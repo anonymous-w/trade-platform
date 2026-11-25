@@ -102,6 +102,9 @@ async function signout() {
               ><small>{{ role }}</small></span
             >
           </div>
+          <router-link v-if="route.path !== '/password'" to="/password" class="password-link"
+            >パスワード変更</router-link
+          >
           <el-button class="logout-button" :loading="signingOut" @click="signout">ログアウト</el-button>
         </div>
       </el-header>
@@ -320,6 +323,23 @@ async function signout() {
 }
 .logout-button:hover {
   color: #fff;
+}
+.password-link {
+  color: var(--app-brand-text);
+  font-size: var(--text-sm);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.password-link:hover,
+.password-link:focus-visible {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 900px) {
+  .password-link {
+    display: none;
+  }
 }
 .user-actions :deep(.notification-bell) {
   background: transparent;

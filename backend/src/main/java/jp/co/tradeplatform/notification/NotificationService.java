@@ -12,7 +12,8 @@ public class NotificationService {
     DATA_UPDATE,
     DATA_DELETE,
     OPERATION_FAILED,
-    DEADLINE
+    DEADLINE,
+    SYSTEM
   }
 
   private final JdbcTemplate db;

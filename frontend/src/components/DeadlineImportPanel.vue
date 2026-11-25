@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatDateTime } from '../dateTime';
 import { useDetailColumns } from '../composables/detailColumns';
 import { ref, onMounted, computed } from 'vue';
 import { useRouter } from 'vue-router';
@@ -235,10 +236,10 @@ const actionLabels: Record<string, string> = { ADD: '追加', UPDATE: '更新', 
         <div class="panel-body">
           <el-table :data="history" v-loading="historyBusy" border
             ><el-table-column prop="file_name" label="元ファイル" min-width="220" /><el-table-column
-              prop="created_at"
               label="取込日時"
-              min-width="190"
-            /><el-table-column prop="added_count" label="追加" width="65" /><el-table-column
+              min-width="150"
+              ><template #default="s">{{ formatDateTime(s.row.created_at) }}</template></el-table-column
+            ><el-table-column prop="added_count" label="追加" width="65" /><el-table-column
               prop="updated_count"
               label="更新"
               width="65"

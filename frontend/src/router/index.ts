@@ -21,6 +21,11 @@ const routes = [
       { path: '', redirect: '/home' },
       { path: 'home', meta: { modulePath: '/home', listPage: true }, component: HomeView },
       {
+        path: 'password',
+        meta: { modulePath: '/home', pageTitle: 'パスワード変更' },
+        component: () => import('../views/PasswordChange.vue')
+      },
+      {
         path: 'admin/users',
         meta: { modulePath: '/admin/users', listPage: true },
         component: () => import('../views/UserManagement.vue')
@@ -87,6 +92,8 @@ router.beforeEach(async (to, from) => {
   if (user.value && from.matched.length && to.path === from.path) return true;
   try {
     await currentUser();
+    // A password set by an administrator is replaced before anything else.
+    if (user.value?.mustChangePassword && to.path !== '/password') return { path: '/password' };
     return true;
   } catch (e) {
     return {
@@ -94,6 +101,9 @@ router.beforeEach(async (to, from) => {
       query: { redirect: to.fullPath, ...(e instanceof ApiError && e.status === 401 ? {} : { unavailable: '1' }) }
     };
   }
+});
+window.addEventListener('password-change-required', () => {
+  if (router.currentRoute.value.path !== '/password') void router.replace('/password');
 });
 window.addEventListener('session-expired', () => {
   if (router.currentRoute.value.path !== '/login')

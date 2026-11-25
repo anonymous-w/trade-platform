@@ -1,9 +1,13 @@
 package jp.co.tradeplatform.export;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.sql.Timestamp;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import jp.co.tradeplatform.common.SearchText;
 import jp.co.tradeplatform.config.RecordPermission;
+import jp.co.tradeplatform.deadline.DeadlineStatus;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.security.core.Authentication;
@@ -289,9 +293,23 @@ public class BusinessExportController {
               rows.stream().map(BusinessExportController::stringValues).toList()));
   }
 
+  private static final DateTimeFormatter BUSINESS_TIME =
+      DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm").withZone(DeadlineStatus.BUSINESS_ZONE);
+
+  /** Exact text for every value; timestamps in Japan time (the server itself runs in UTC). */
   private static Map<String, String> stringValues(Map<String, Object> row) {
     Map<String, String> result = new LinkedHashMap<>();
-    row.forEach((key, value) -> result.put(key, value == null ? null : value.toString()));
+    row.forEach(
+        (key, value) ->
+            result.put(
+                key,
+                value == null
+                    ? null
+                    : value instanceof Timestamp time
+                        ? BUSINESS_TIME.format(time.toInstant())
+                        : value instanceof OffsetDateTime time
+                            ? BUSINESS_TIME.format(time)
+                            : value.toString()));
     return result;
   }
 }

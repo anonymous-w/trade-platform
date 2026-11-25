@@ -44,6 +44,8 @@ cd frontend && npm ci && npm run dev
 
 ## 4. 测试
 
+上线前一次运行全部检查（前端格式・类型・画面测试，后端单元・接口测试）：`powershell -ExecutionPolicy Bypass -File scripts\check-all.ps1`。单独运行：
+
 ```bash
 cd backend && mvn test                         # 后端单元测试（Excel 解析、输入校验等）
 cd frontend && npx vue-tsc --noEmit            # 类型检查（strict）

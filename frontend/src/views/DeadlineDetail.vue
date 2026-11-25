@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatDateTime } from '../dateTime';
 import DetailPageActions from '../components/DetailPageActions.vue';
 import { useDetailColumns } from '../composables/detailColumns';
 import { ref, onMounted, computed } from 'vue';
@@ -178,7 +179,7 @@ onMounted(load);
         >
         <div v-for="a in data.attachments || []" :key="a.import_id" class="actions source-attachment">
           <el-button link type="primary" @click="file(a)">{{ a.file_name }} をダウンロード</el-button
-          ><span>{{ new Date(a.created_at).toLocaleString('ja-JP') }}</span>
+          ><span>{{ formatDateTime(a.created_at) }}</span>
         </div>
       </CollapsiblePanel>
       <div

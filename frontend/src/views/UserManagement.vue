@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatDateTime } from '../dateTime';
 import ManagementSearchCard from '../components/ManagementSearchCard.vue';
 import DetailPageActions from '../components/DetailPageActions.vue';
 import TableHorizontalScroll from '../components/TableHorizontalScroll.vue';
@@ -46,7 +47,12 @@ const auditOpen = ref<string[]>([]),
   auditError = ref('');
 let auditSequence = 0;
 const roles: Record<string, string> = { ADMIN: '管理者', USER: '一般ユーザー' },
-  actions: Record<string, string> = { CREATE: '登録', UPDATE: '更新', PASSWORD_RESET: 'パスワード再設定' };
+  actions: Record<string, string> = {
+    CREATE: '登録',
+    UPDATE: '更新',
+    PASSWORD_RESET: 'パスワード再設定',
+    PASSWORD_CHANGE: 'パスワード変更'
+  };
 function validPassword(value: string) {
   return !passwordValidationMessage(value);
 }
@@ -210,15 +216,6 @@ async function resetPassword() {
     resetting.value = false;
   }
 }
-function date(value: unknown) {
-  if (!value) return '—';
-  const parsed = new Date(String(value));
-  return Number.isNaN(parsed.getTime())
-    ? '—'
-    : new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', dateStyle: 'short', timeStyle: 'short' }).format(
-        parsed
-      );
-}
 async function loadAudit() {
   if (!auditOpen.value.length || !canManage.value) return;
   const current = ++auditSequence;
@@ -238,6 +235,7 @@ async function loadAudit() {
 }
 function changes(row: UserAuditRow) {
   if (row.action === 'PASSWORD_RESET') return 'パスワードを再設定';
+  if (row.action === 'PASSWORD_CHANGE') return '本人がパスワードを変更';
   try {
     const values = (value: unknown): Record<string, unknown> =>
         (typeof value === 'string' ? JSON.parse(value) : value) || {},
@@ -322,7 +320,10 @@ onMounted(load);
               ><template #default="s"
                 ><el-tag :type="!s.row.enabled ? 'info' : s.row.locked ? 'warning' : 'success'" effect="plain">{{
                   !s.row.enabled ? '利用停止' : s.row.locked ? '一時ロック' : '利用可能'
-                }}</el-tag></template
+                }}</el-tag>
+                <div v-if="s.row.enabled && s.row.mustChangePassword" class="password-pending">
+                  パスワード変更待ち
+                </div></template
               ></el-table-column
             ><el-table-column label="登録・取込み" width="110"
               ><template #default="s">{{
@@ -331,7 +332,7 @@ onMounted(load);
             ><el-table-column label="メール" min-width="180" show-overflow-tooltip
               ><template #default="s">{{ s.row.email || '—' }}</template></el-table-column
             ><el-table-column label="最終ログイン" min-width="165"
-              ><template #default="s">{{ date(s.row.lastLoginAt) }}</template></el-table-column
+              ><template #default="s">{{ formatDateTime(s.row.lastLoginAt) }}</template></el-table-column
             ><el-table-column label="操作" width="215" fixed="right"
               ><template #default="s"
                 ><div class="user-row-actions">
@@ -362,7 +363,7 @@ onMounted(load);
             class="business-table-wrap"
             ><el-table :data="auditRows" v-loading="auditBusy" border empty-text="操作履歴はありません"
               ><el-table-column label="日時" min-width="175"
-                ><template #default="s">{{ date(s.row.changed_at) }}</template></el-table-column
+                ><template #default="s">{{ formatDateTime(s.row.changed_at) }}</template></el-table-column
               ><el-table-column prop="changed_by" label="操作者" min-width="130" /><el-table-column
                 prop="target_user_id"
                 label="対象ユーザー"
@@ -494,6 +495,11 @@ onMounted(load);
   </template>
 </template>
 <style scoped>
+.password-pending {
+  margin-top: 4px;
+  font-size: var(--text-xs);
+  color: var(--app-secondary);
+}
 .user-row-actions,
 .user-pagination {
   display: flex;

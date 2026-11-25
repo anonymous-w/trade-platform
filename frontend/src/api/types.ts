@@ -196,6 +196,7 @@ export interface UserRow {
   importAllowed: boolean;
   locked?: boolean;
   lastLoginAt?: string | null;
+  mustChangePassword?: boolean;
   version: number;
 }
 export interface UserAuditRow extends DataRow {

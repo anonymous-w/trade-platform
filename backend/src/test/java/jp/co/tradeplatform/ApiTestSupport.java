@@ -32,6 +32,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 abstract class ApiTestSupport {
   static final String PASSWORD = "Synthetic-pass-1";
+  static final String INITIAL_PASSWORD = "Initial-pass-0";
 
   @LocalServerPort int port;
   @Autowired ObjectMapper json;
@@ -175,8 +176,16 @@ abstract class ApiTestSupport {
     body.put("roleCode", "USER");
     body.put("enabled", true);
     body.put("importAllowed", importAllowed);
-    body.put("password", PASSWORD);
+    body.put("password", INITIAL_PASSWORD);
     assertThat(admin.post("/api/admin/users", body).status()).isEqualTo(200);
+    // A new account must replace the administrator's password first; tests then use PASSWORD.
+    Client first = new Client();
+    assertThat(first.login(id, INITIAL_PASSWORD).status()).isEqualTo(200);
+    Res changed =
+        first.post(
+            "/api/auth/password",
+            Map.of("currentPassword", INITIAL_PASSWORD, "newPassword", PASSWORD));
+    assertThat(changed.status()).as(changed.error()).isEqualTo(200);
   }
 
   JsonNode account(Client admin, String id) throws Exception {

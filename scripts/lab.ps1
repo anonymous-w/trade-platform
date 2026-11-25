@@ -228,6 +228,11 @@ try {
       Write-Host "Second copy written to $target"
      } catch { throw ('the local backup is fine, but the second copy to '+$copyRoot+' failed: '+$_.Exception.Message) }
     }
+    # Let the application see the successful backup: it warns administrators when none succeeded for a day.
+    # Before the V17 migration the table does not exist; recording never fails the backup itself.
+    $record="DO `$`$ BEGIN IF to_regclass('public.t_backup_run') IS NOT NULL THEN INSERT INTO t_backup_run(folder,database_bytes) VALUES('$stamp',$size); END IF; END `$`$;"
+    & docker exec $id psql -U trade_user -d trade_platform -v ON_ERROR_STOP=1 -q -c $record 2>$null | Out-Null
+    if($LASTEXITCODE -ne 0){ BackupLog "WARN backup $stamp could not be recorded in the database" }
    } catch { BackupLog ('FAILED '+$_.Exception.Message); throw }
   }
  }
