@@ -19,8 +19,10 @@ const parentPath = computed(() => ({
     <nav aria-label="現在の位置">
       <el-breadcrumb separator="/">
         <el-breadcrumb-item to="/home">ホーム</el-breadcrumb-item>
-        <el-breadcrumb-item v-if="!route.meta.listPage" :to="listTarget()">{{ moduleTitle }}</el-breadcrumb-item>
-        <el-breadcrumb-item v-else
+        <el-breadcrumb-item v-if="!route.meta.listPage && moduleTitle" :to="listTarget()">{{
+          moduleTitle
+        }}</el-breadcrumb-item>
+        <el-breadcrumb-item v-else-if="route.meta.listPage"
           ><span aria-current="page">{{ moduleTitle }}</span></el-breadcrumb-item
         >
         <el-breadcrumb-item v-if="route.meta.parentTitle" :to="parentPath">{{

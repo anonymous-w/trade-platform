@@ -44,6 +44,7 @@ test('a password set by an administrator must be changed before anything else', 
   await page.goto('/exports?type=invoice');
   await expect(page).toHaveURL(/\/password$/);
   await expect(page.locator('.password-change')).toContainText('管理者が設定したパスワードです');
+  await expect(page.getByRole('navigation', { name: '現在の位置' })).toHaveText(/^ホーム\s*\/\s*パスワード変更\s*\/?$/);
   // No way around it: other screens lead back here.
   await page
     .getByRole('menuitem', { name: /5年間監視記載/ })

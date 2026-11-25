@@ -16,6 +16,7 @@ const form = reactive({ current: '', next: '', confirm: '' }),
 const rules: FormRules = {
   current: [{ required: true, message: '現在のパスワードを入力してください', trigger: 'blur' }],
   next: [
+    { required: true, message: '新しいパスワードを入力してください', trigger: 'blur' },
     {
       trigger: 'blur',
       validator: (_r, value, done) => {
@@ -27,6 +28,7 @@ const rules: FormRules = {
     }
   ],
   confirm: [
+    { required: true, message: '確認のため新しいパスワードを入力してください', trigger: 'blur' },
     {
       trigger: 'blur',
       validator: (_r, value, done) => (value === form.next ? done() : done(new Error('新しいパスワードが一致しません')))
