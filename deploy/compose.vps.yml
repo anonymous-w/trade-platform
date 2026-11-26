@@ -1,0 +1,78 @@
+# Production stack for a 2 GB Linux VPS (XServer VPS). Managed by scripts/vps.sh; do not combine with other files.
+# The application images are built on the office PC (scripts/vps-release.ps1) and loaded here, never built here:
+# compiling Java and the frontend needs 1-2 GB more memory than running them.
+x-logging: &logging
+  driver: local
+  options: {max-size: "10m", max-file: "5"}
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 512m
+    environment:
+      POSTGRES_DB: trade_platform
+      POSTGRES_USER: trade_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Run scripts/vps.sh init first}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trade_user -d trade_platform"]
+      interval: 5s
+      timeout: 3s
+      retries: 25
+    networks: [appnet]
+  backend:
+    image: trade-platform-backend:${IMAGE_TAG:?Load a release first (run scripts/vps-remote.ps1 -Action release on the office PC)}
+    pull_policy: never
+    restart: unless-stopped
+    logging: *logging
+    # The JVM takes 75% of this limit as its maximum heap (backend/Dockerfile: MaxRAMPercentage=75). Measured 2026-11-26:
+    # a 9,900-row workbook (the import limit) peaks at 740 MB; 1280m leaves room for two such uploads at once.
+    mem_limit: ${BACKEND_MEM_LIMIT:-1280m}
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/trade_platform
+      DB_USER: trade_user
+      DB_PASSWORD: ${DB_PASSWORD}
+      ADMIN_USER: ${ADMIN_USER}
+      # Only used when the database is empty; a migrated system keeps its own accounts.
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      COOKIE_SECURE: 'true'
+      # Warn administrators when the daily backup (scripts/vps.sh backup) has not succeeded.
+      BACKUP_CHECK_ENABLED: 'true'
+    depends_on:
+      db: {condition: service_healthy}
+    networks: [appnet]
+  frontend:
+    image: trade-platform-frontend:${IMAGE_TAG}
+    pull_policy: never
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 128m
+    depends_on:
+      backend: {condition: service_healthy}
+    networks: [appnet]
+  gateway:
+    # Caddy obtains and renews the HTTPS certificate for SITE_DOMAIN (ports 80 and 443 must be reachable).
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 128m
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?Set SITE_DOMAIN in .env.vps}
+    ports:
+      - '${HTTP_PORT:-80}:80'
+      - '${HTTPS_PORT:-443}:443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls:/data
+      - caddy_config:/config
+    depends_on:
+      frontend: {condition: service_healthy}
+    networks: [appnet]
+volumes:
+  database:
+  tls:
+  caddy_config:
+networks:
+  appnet:
