@@ -33,12 +33,12 @@ python3 scripts/init-cloud-env.py review.example.com
 docker compose --env-file .env.cloud -p trade-review -f deploy/compose.cloud.yml config --quiet
 docker compose --env-file .env.cloud -p trade-review -f deploy/compose.cloud.yml build backend
 docker compose --env-file .env.cloud -p trade-review -f deploy/compose.cloud.yml build frontend
-docker compose --env-file .env.cloud -p trade-review -f deploy/compose.cloud.yml up -d
+docker compose --env-file .env.cloud -p trade-review -f deploy/compose.cloud.yml up --wait --wait-timeout 120
 docker compose --env-file .env.cloud -p trade-review -f deploy/compose.cloud.yml ps
 docker compose --env-file .env.cloud -p trade-review -f deploy/compose.cloud.yml logs --tail=100 backend gateway
 ```
 
-Caddy 根据域名申请和续期 HTTPS 证书，80/443 必须可达，DNS 必须正确。详情：https://caddyserver.com/docs/automatic-https 。首次证书申请需联网，失败时查看 gateway 日志。只通过 `https://自己的域名` 登录；会话 Cookie 已强制 Secure。不要开放 8080/8088/5432/5433 作为替代入口。
+Caddy 根据域名申请和续期 HTTPS 证书，80/443 必须可达，DNS 必须正确。详情：https://caddyserver.com/docs/automatic-https 。首次证书申请需联网，失败时查看 gateway 日志。只通过 `https://自己的域名` 登录。外部健康检查使用 `/healthz`。不要直接开放容器的 8080、8081 或数据库端口。
 
 ## 交付前核验
 

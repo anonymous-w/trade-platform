@@ -2,6 +2,8 @@
 
 本包包含当前完整业务代码、数据库迁移、通知中心、期限管理表导入，以及 Windows PowerShell 启动/迁移脚本。无需在 Windows 另外安装 Java、Maven、Node.js、PostgreSQL 或 Python；首次构建需要联网下载 Docker 镜像和依赖。
 
+从现有电脑迁移到另一台 Windows 电脑，或用固定域名对外运行，请从 **[Windows 正式上线与搬迁手册](docs/WINDOWS-RELEASE.md)** 开始。该手册包含停写、校验、验收、故障排查和回退命令。
+
 ## 1. 准备电脑
 
 - 安装 Docker Desktop for Windows，按安装向导启用 WSL 2 和虚拟化，必要时重启。
@@ -45,30 +47,9 @@ C:\trade-platform-windows\
 
 ### 3A. 从正在使用的电脑搬迁（保留全部账号、密码和数据）
 
-用于把正在使用的系统整体搬到另一台电脑。**所有用户账号和密码保持不变**，大家照常登录。
+按[正式搬迁手册](docs/WINDOWS-RELEASE.md)执行。旧机先停应用写入并生成最终备份。新机用 `01-initialize.cmd` 准备配置，把备份放入 `migration-backup`，再用 `09-migrate-from-backup.cmd` 恢复。恢复后用原账号密码验收。确认新机可正式写入前，保留旧机数据库及容器以便回退。
 
-**旧电脑：**
-
-1. 通知用户暂停录入，然后双击 `08-backup.cmd` 做一次最新备份。
-2. 把备份文件夹 `D:\platform\trade-platform-backups\<日期-时间>\`（内含 `database.dump`、`manifest.txt`）用可信方式复制到新电脑。
-3. 新电脑确认正常前，旧电脑不要删除任何东西，可随时切回。
-
-**新电脑：**
-
-1. 按第 1 节准备电脑，并按第 2 节放置代码。
-2. 在代码根目录新建文件夹 `migration-backup`，把整个备份文件夹放进去：
-   ```text
-   C:\trade-platform-windows\migration-backup\20261122-123002\database.dump
-   C:\trade-platform-windows\migration-backup\20261122-123002\manifest.txt
-   ```
-3. 双击 `01-initialize.cmd`（生成本机设置文件）。
-4. 双击 `09-migrate-from-backup.cmd`。脚本会核对备份校验值，构建应用、恢复数据库和附件，并核对各类数据件数与备份一致后才启动。首次构建需要较长时间。
-5. 浏览器打开 http://localhost:8088，用**原来的账号和密码**登录，确认数据。
-6. 双击 `10-register-tasks.cmd`，登记每日自动备份和登录后自动记录外部链接这两个计划任务。
-7. 需要外部访问时，双击 `04-enable-public-link.cmd`，把新的链接通知给用户。
-8. 新电脑运行正常后，旧电脑执行 `06-stop.cmd` 停止。两台电脑不要同时供人使用，否则数据会分叉。
-
-脚本只接受空数据库：如果新电脑已经启动过系统，搬迁会被拒绝，以保护已有数据。此时不要删除数据卷，请联系协助处理。
+新机要恢复备份时先别运行 `03-start.cmd`，否则数据库会被初始化，搬迁会因非空库保护而停止。
 
 ### 3B. 全新的空系统
 
@@ -83,7 +64,7 @@ C:\trade-platform-windows\
 | 文件 | 作用 |
 |---|---|
 | `03-start.cmd` | 构建或更新本机镜像并启动，保留现有数据库。未改代码时会复用缓存 |
-| `04-enable-public-link.cmd` | 开启 Cloudflare 免费临时 HTTPS 外部链接；首次运行需要下载官方隧道镜像 |
+| `04-enable-public-link.cmd` | 开启 HTTPS 外网访问；配置了固定域名和令牌时使用受管理的 Tunnel，否则使用临时链接 |
 | `05-local-only.cmd` | 关闭外部访问，并恢复本机 HTTP 登录 |
 | `06-stop.cmd` | 关闭演示容器，保留数据库和附件 |
 | `07-status.cmd` | 查看容器状态、当前访问地址和最近的备份结果 |
@@ -95,13 +76,15 @@ C:\trade-platform-windows\
 
 ## 5. 外部访问（其他电脑、手机）
 
-确认本机运行正常后，双击 **04-enable-public-link.cmd**。等待显示 `https://……trycloudflare.com`，最新地址也保存在 **access-url.txt**。
+确认本机运行正常后再打开外网访问。正式访问按[固定域名配置](docs/WINDOWS-RELEASE.md)设置 Cloudflare。临时演示时可以直接运行 **04-enable-public-link.cmd**，等待显示 `https://……trycloudflare.com`。脚本会把地址写入 **access-url.txt**。
 
 把链接通知给使用者，每人用自己的个人账号登录（在システム管理中建立）。lab-login.txt 中的 lab_admin 是应用管理员，可以查看全部业务数据和管理账号，只给系统管理员使用；不要分享 .env.lab 或备份文件。
 
 开启外部模式后，会启用 Secure 登录会话 Cookie，**本机也应通过该 HTTPS 链接登录**。要恢复 localhost 登录，运行 05。
 
 临时链接不是固定网址。电脑重启或隧道重启后链接会改变。登记了计划任务（10）时，登录后约 3 分钟新链接会自动写入 access-url.txt，也可以运行 07 查看；链接变了要重新通知用户。Cloudflare 没有为临时隧道提供持续在线保证。以后使用固定域名即可解决。
+
+正式外部访问可改用固定域名。在 Cloudflare 创建受管理的 Tunnel，将该主机名的服务地址设成 `http://frontend:8081`，并为该主机名启用 HTTP 到 HTTPS 跳转。在新主机的 `.env.lab` 填入 `PUBLIC_HOSTNAME=你的域名` 和 `TUNNEL_TOKEN=隧道令牌`，然后运行 04。令牌留在新主机，不放进代码、迁移包或聊天。外部监控可探测 `https://你的域名/healthz`，预期为 HTTP 200 且状态为 `UP`。Cloudflare 及主机准备步骤见[正式上线与搬迁](docs/WINDOWS-RELEASE.md)。
 
 电脑保持开机、不睡眠，Docker 和网络正常，外部才能访问。公司网络如果限制 Cloudflare 隧道、Docker 下载或出站网络，需向网络管理员确认允许访问；不要绕过公司网络规则。
 
@@ -115,7 +98,7 @@ C:\trade-platform-windows\
 BACKUP_COPY_DIR=\\NAS名\共享名\trade-platform-backups
 ```
 
-复制失败时，`backup.log` 会记录 `FAILED`，计划任务也会显示失败。建议定期运行 07 看一眼备份结果。
+复制通过校验后才公布到共享目录。共享目录的保留周期由 NAS 或接收机器管理。复制失败时，`backup.log` 会记录 `FAILED`，计划任务也会显示失败。外部备份心跳配置见[备份与恢复](docs/BACKUP-RESTORE.md)。
 
 修改 .env.lab 的 ADMIN_PASSWORD 不会自动修改已有数据库账号密码；不要把它当作修改登录密码的方式。
 

@@ -19,13 +19,13 @@
 
 ## 2. 运行
 
-正式运行环境是一台 Windows 电脑上的 Docker Desktop，用代码根目录的 `01`〜`10` 脚本操作。安装、启动、外部链接、备份和搬迁步骤见 **[Windows启动说明.md](Windows启动说明.md)**；备份与恢复见 [docs/BACKUP-RESTORE.md](docs/BACKUP-RESTORE.md)。
+Windows 日常启动、停止和检查见 [Windows 启动说明](Windows启动说明.md)。从现有电脑搬到新电脑或切换固定 HTTPS 域名时，请按 **[Windows 正式上线与搬迁手册](docs/WINDOWS-RELEASE.md)** 操作。备份、异机副本和恢复演练见 [备份与恢复](docs/BACKUP-RESTORE.md)。
 
-以后使用固定域名部署到云服务器的配置在 `deploy/compose.cloud.yml`，说明见 [docs/CLOUD-DEPLOYMENT.md](docs/CLOUD-DEPLOYMENT.md)（尚未启用）。
+独立云端环境另有部署配置，见 [云端验收环境](docs/CLOUD-DEPLOYMENT.md)。
 
 ## 3. 开发
 
-技术栈：后端 Spring Boot 3（Java 21、JDBC、Spring Security、Flyway、Apache POI），前端 Vue 3 + TypeScript + Element Plus，数据库 PostgreSQL 17，前端由 nginx 提供并反向代理 `/api`。
+技术栈：后端 Spring Boot 4（Java 21、JDBC、Spring Security、Flyway、Apache POI），前端 Vue 3 + TypeScript + Element Plus，数据库 PostgreSQL 17，前端由 nginx 提供并反向代理 `/api`。
 
 本地开发需要 Java 21、Maven 3.9+、Node 22、PostgreSQL 17：
 
