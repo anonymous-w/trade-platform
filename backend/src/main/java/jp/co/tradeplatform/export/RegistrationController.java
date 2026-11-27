@@ -1,7 +1,7 @@
 package jp.co.tradeplatform.export;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.util.*;
 import jp.co.tradeplatform.config.RecordPermission;
@@ -169,7 +169,7 @@ public class RegistrationController {
   @Transactional
   public Map<String, Object> update(
       @PathVariable long id, @RequestBody Input input, Authentication actor)
-      throws JsonProcessingException {
+      throws JacksonException {
     var p = values(input);
     if (input.version() == null || input.version() < 1) throw bad("更新対象のバージョンがありません。詳細から再度開いてください");
     var before = detail(id, actor);

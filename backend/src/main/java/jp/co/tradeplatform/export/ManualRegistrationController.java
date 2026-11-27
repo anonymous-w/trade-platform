@@ -1,6 +1,6 @@
 package jp.co.tradeplatform.export;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.security.*;
 import java.time.LocalDate;

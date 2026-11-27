@@ -19,8 +19,7 @@ spring:
       max-file-size: 15MB
       max-request-size: 16MB
   jackson:
-    serialization:
-      write-dates-as-timestamps: false
+    use-jackson2-defaults: true
 management:
   endpoints:
     web:

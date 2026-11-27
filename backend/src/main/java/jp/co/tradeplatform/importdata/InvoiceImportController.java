@@ -1,6 +1,7 @@
 package jp.co.tradeplatform.importdata;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -263,7 +264,7 @@ public class InvoiceImportController {
                 var row = PackingSourceView.read(json, rs.getString("data"));
                 row.put("sourceId", rs.getString("source_id"));
                 return row;
-              } catch (IOException e) {
+              } catch (JacksonException e) {
                 throw new IllegalStateException(e);
               }
             });

@@ -2,6 +2,7 @@ package jp.co.tradeplatform.config;
 
 import java.util.List;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -51,8 +52,12 @@ public class SecurityConfiguration {
   }
 
   @Bean
-  SecurityFilterChain filterChain(HttpSecurity http, JdbcTemplate jdbc) throws Exception {
-    return http.csrf(c -> c.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()))
+  SecurityFilterChain filterChain(
+      HttpSecurity http, JdbcTemplate jdbc, @Value("${server.servlet.session.cookie.secure}") boolean secure)
+      throws Exception {
+    var csrfCookies = CookieCsrfTokenRepository.withHttpOnlyFalse();
+    if (secure) csrfCookies.setCookieCustomizer(cookie -> cookie.secure(true));
+    return http.csrf(c -> c.csrfTokenRepository(csrfCookies))
         .authorizeHttpRequests(
             a ->
                 a.requestMatchers("/api/auth/csrf", "/actuator/health")

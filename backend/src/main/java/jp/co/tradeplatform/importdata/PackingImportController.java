@@ -1,7 +1,7 @@
 package jp.co.tradeplatform.importdata;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -79,7 +79,7 @@ public class PackingImportController {
   }
 
   private List<Map<String, Object>> viewRows(List<PackingWorkbookParser.SourceRow> rows)
-      throws JsonProcessingException {
+      throws JacksonException {
     List<Map<String, Object>> result = new ArrayList<>();
     for (var row : rows) result.add(PackingSourceView.read(json, json.writeValueAsString(row)));
     return result;
@@ -306,7 +306,7 @@ public class PackingImportController {
             (rs, n) -> {
               try {
                 return PackingSourceView.read(json, rs.getString(1));
-              } catch (JsonProcessingException e) {
+              } catch (JacksonException e) {
                 throw new IllegalStateException(e);
               }
             });

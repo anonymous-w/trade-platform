@@ -1,7 +1,7 @@
 package jp.co.tradeplatform.importdata;
 
-import com.fasterxml.jackson.databind.*;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.*;
+import tools.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.security.*;
 import java.util.*;
@@ -32,15 +32,14 @@ public final class ImportContentHashes {
       node.remove(List.of("sourceRow", "warnings", "errors"));
       ObjectNode extra = json.createObjectNode();
       if (raw != null)
-        raw.fields()
-            .forEachRemaining(
+        raw.properties()
+            .forEach(
                 e -> {
                   if (!mapped.contains(e.getKey()))
                     extra.set(e.getKey(), e.getValue().path("value"));
                 });
       if (!extra.isEmpty()) node.set("unmappedSourceValues", extra);
-      List<String> keys = new ArrayList<>();
-      node.fieldNames().forEachRemaining(keys::add);
+      List<String> keys = new ArrayList<>(node.propertyNames());
       for (String key : keys)
         if (node.get(key).isNumber())
           node.put(key, node.get(key).decimalValue().stripTrailingZeros().toPlainString());
