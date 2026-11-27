@@ -1,8 +1,12 @@
 # Standalone Windows/lab stack. Never merge with the development override.
+x-logging: &logging
+  driver: local
+  options: {max-size: "10m", max-file: "5"}
 services:
   db:
     image: postgres:17-alpine
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_DB: trade_platform
       POSTGRES_USER: trade_user
@@ -18,6 +22,7 @@ services:
     build: ../backend
     image: trade-platform-backend:${IMAGE_TAG:-lab}
     restart: unless-stopped
+    logging: *logging
     environment:
       DB_URL: jdbc:postgresql://db:5432/trade_platform
       DB_USER: trade_user
@@ -33,15 +38,19 @@ services:
     build: ../frontend
     image: trade-platform-frontend:${IMAGE_TAG:-lab}
     restart: unless-stopped
+    logging: *logging
     ports:
       - '127.0.0.1:${WEB_PORT:-8088}:80'
-    depends_on: [backend]
+    depends_on:
+      backend: {condition: service_healthy}
   tunnel:
     # Pinned: a floating tag could change the tunnel software on any restart.
     image: cloudflare/cloudflared:2026.10.1
     profiles: [public]
     restart: unless-stopped
-    command: tunnel --no-autoupdate --protocol http2 --url http://frontend:80
-    depends_on: [frontend]
+    logging: *logging
+    command: tunnel --no-autoupdate --protocol http2 --url http://frontend:8081
+    depends_on:
+      frontend: {condition: service_healthy}
 volumes:
   lab_database:

@@ -6,9 +6,11 @@
 $ErrorActionPreference='Stop'
 $Root=Split-Path -Parent $PSScriptRoot
 Set-Location $Root
-$EnvFile=Join-Path $Root '.env.lab'
 # The Compose project name keeps the volumes apart; only a rehearsal on the same PC changes it.
 $Project=if($env:TRADE_LAB_PROJECT){$env:TRADE_LAB_PROJECT}else{'trade-lab'}
+if($env:TRADE_LAB_ENV_FILE -and $Project -eq 'trade-lab'){throw 'A custom env file requires a separate TRADE_LAB_PROJECT.'}
+$EnvFile=if($env:TRADE_LAB_ENV_FILE){$env:TRADE_LAB_ENV_FILE}else{Join-Path $Root '.env.lab'}
+if($env:TRADE_LAB_ENV_FILE -and $Action -notin @('backup','status')){throw 'A custom env file is supported only for backup and status checks.'}
 $Utf8=New-Object System.Text.UTF8Encoding($false)
 function WriteUtf8($Path,$Text) { [System.IO.File]::WriteAllText($Path,$Text,$Utf8) }
 function RandomHex {
@@ -19,7 +21,9 @@ function RandomHex {
 }
 function Dc {
  $DockerArgs=$args
- & docker compose --env-file $EnvFile -p $Project -f (Join-Path $Root 'deploy/compose.lab.yml') @DockerArgs
+ $files=@('-f',(Join-Path $Root 'deploy/compose.lab.yml'))
+ if((Config)['PUBLIC_HOSTNAME']){ $files+=@('-f',(Join-Path $Root 'deploy/compose.managed-tunnel.yml')) }
+ & docker compose --env-file $EnvFile -p $Project @files @DockerArgs
  if ($LASTEXITCODE -ne 0) { throw "Docker Compose failed: $DockerArgs" }
 }
 function InvokeDocker {
@@ -63,9 +67,24 @@ function BuildApp {
 function CountsQuery { return "SELECT 'packing_rows='||(SELECT count(*) FROM t_packing_source_row)||' invoice_rows='||(SELECT count(*) FROM t_invoice_source_row)||' deadline_permits='||(SELECT count(*) FROM t_deadline_permit)||' registrations='||(SELECT count(*) FROM t_export_registration)||' users='||(SELECT count(*) FROM m_user);" }
 # Default backup location is a sibling folder of the project; override with TRADE_BACKUP_DIR.
 function BackupRootPath { if($env:TRADE_BACKUP_DIR){return $env:TRADE_BACKUP_DIR}; return Join-Path (Split-Path -Parent $Root) 'trade-platform-backups' }
+function RemoveBackupFiles($Folder) {
+ if(Test-Path -LiteralPath $Folder){
+  foreach($file in @('database.dump','manifest.txt')){
+   [System.IO.File]::Delete((Join-Path $Folder $file))
+  }
+  [System.IO.Directory]::Delete($Folder)
+ }
+}
 function ShowUrl {
  $id=((Dc @('--profile','public','ps','-q','tunnel')) | Out-String).Trim()
  if(-not $id){throw 'Tunnel is not running.'}
+ $hostName=(Config)['PUBLIC_HOSTNAME']
+ if($hostName){
+  $url="https://$hostName"
+  WriteUtf8 (Join-Path $Root 'access-url.txt') ($url+"`n")
+  Write-Host "Configured public HTTPS URL: $url"
+  return
+ }
  $stamp=((InvokeDocker @('inspect',$id,'--format','{{.State.StartedAt}}')) | Out-String).Trim()
  for($i=0;$i -lt 30;$i++) {
   # cloudflared writes normal logs to stderr; capture both streams without PS5 NativeCommandError.
@@ -97,6 +116,10 @@ try {
   exit 0
  }
  if(-not (Test-Path $EnvFile)){throw 'Run 01-initialize.cmd first.'}
+ $settings=Config
+ if($settings['PUBLIC_HOSTNAME'] -and ($settings['PUBLIC_HOSTNAME'] -notmatch '^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$' -or -not $settings['TUNNEL_TOKEN'])){
+  throw 'A managed tunnel requires an unquoted PUBLIC_HOSTNAME and TUNNEL_TOKEN in .env.lab.'
+ }
  if(-not (Get-Command docker -ErrorAction SilentlyContinue)){throw 'Install and start Docker Desktop first.'}
  # After sign-in Docker Desktop needs a while; the link refresh waits for it (up to 10 minutes).
  if($Action -eq 'url'){ for($i=0;$i -lt 20;$i++){ & docker info --format '{{.OSType}}' 2>$null | Out-Null; if($LASTEXITCODE -eq 0){break}; Start-Sleep -Seconds 30 } }
@@ -105,8 +128,8 @@ try {
   'start' {
    BuildApp
    $c=Config
-   if($c['COOKIE_SECURE'] -eq 'true'){Dc @('--profile','public','up','-d');ShowUrl}
-   else {Dc @('up','-d','db','backend','frontend');Write-Host "Open http://localhost:$($c['WEB_PORT']). Login: lab-login.txt"}
+   if($c['COOKIE_SECURE'] -eq 'true'){Dc @('--profile','public','up','--wait','--wait-timeout','120');ShowUrl}
+   else {Dc @('up','--wait','--wait-timeout','120','db','backend','frontend');Write-Host "Open http://localhost:$($c['WEB_PORT']). Login: lab-login.txt"}
   }
   'migrate' {
    # Move the running system to this PC from one daily backup: every account, password, record and attachment
@@ -141,8 +164,8 @@ try {
    WriteUtf8 (Join-Path $Root 'lab-login.txt') "Accounts were moved unchanged from backup $($m['created']).`nSign in with the same user names and passwords as on the previous PC.`n(ADMIN_PASSWORD in .env.lab is only used for an empty database.)`n"
    Write-Host "Migrated: $counts"
    $c=Config
-   if($c['COOKIE_SECURE'] -eq 'true'){Dc @('--profile','public','up','-d');ShowUrl}
-   else{Dc @('up','-d','db','backend','frontend');Write-Host "Open http://localhost:$($c['WEB_PORT']) and sign in with your usual account."}
+   if($c['COOKIE_SECURE'] -eq 'true'){Dc @('--profile','public','up','--wait','--wait-timeout','120');ShowUrl}
+   else{Dc @('up','--wait','--wait-timeout','120','db','backend','frontend');Write-Host "Open http://localhost:$($c['WEB_PORT']) and sign in with your usual account."}
   }
   'url' {
    # Run 3 minutes after sign-in: the temporary public link changes whenever the tunnel restarts.
@@ -166,7 +189,7 @@ try {
   }
   'public' {
    SetMode $true
-   Dc @('--profile','public','up','-d');ShowUrl
+   Dc @('--profile','public','up','--wait','--wait-timeout','120');ShowUrl
   }
   'local' {
    Dc @('--profile','public','stop','tunnel');SetMode $false
@@ -188,12 +211,12 @@ try {
    else{Write-Host 'No backup has run yet. Run 10-register-tasks.cmd once, or 08-backup.cmd manually.'}
   }
   'backup' {
-   # Daily backup: database (pg_dump custom format, verified with pg_restore -l) and the document volume.
+   # The database contains the uploaded workbooks. Publish only complete backup folders.
    # Default location is a sibling folder of the project on drive D; Docker's own data lives on drive C,
    # so a backup survives the loss of either disk. Override with TRADE_BACKUP_DIR. Keeps the newest 14.
    # BACKUP_COPY_DIR in .env.lab (e.g. a NAS share or another PC) receives a verified second copy.
-   $BackupRoot=BackupRootPath
-   New-Item -ItemType Directory -Force $BackupRoot | Out-Null
+   if($env:TRADE_LAB_ENV_FILE -and -not $env:TRADE_BACKUP_DIR){throw 'Set a separate TRADE_BACKUP_DIR when rehearsing a backup.'}
+   $BackupRoot=(New-Item -ItemType Directory -Force (BackupRootPath)).FullName
    $log=Join-Path $BackupRoot 'backup.log'
    function BackupLog($Text){ [System.IO.File]::AppendAllText($log,((Get-Date -Format 'yyyy-MM-dd HH:mm:ss')+' '+$Text+"`r`n"),$Utf8) }
    try {
@@ -201,29 +224,58 @@ try {
     if(-not $id){throw 'Database container is not running. Start Docker Desktop and 03-start.cmd first.'}
     $stamp=Get-Date -Format 'yyyyMMdd-HHmmss'
     $dir=Join-Path $BackupRoot $stamp
-    New-Item -ItemType Directory -Force $dir | Out-Null
-    InvokeDocker @('exec',$id,'pg_dump','-U','trade_user','-d','trade_platform','-Fc','-f','/tmp/daily-backup.dump')
+    $runId=[Guid]::NewGuid().ToString('N')
+    $stage=Join-Path $BackupRoot ".pending-$runId"
+    $remoteDump="/tmp/trade-backup-$runId.dump"
+    New-Item -ItemType Directory -Path $stage | Out-Null
     try {
-     InvokeDocker @('exec',$id,'sh','-c','pg_restore -l /tmp/daily-backup.dump > /dev/null')
-     InvokeDocker @('cp',($id+':/tmp/daily-backup.dump'),(Join-Path $dir 'database.dump'))
-    } finally { & docker exec $id rm -f /tmp/daily-backup.dump | Out-Null }
-    $counts=(InvokeDocker @('exec',$id,'psql','-U','trade_user','-d','trade_platform','-At','-c',(CountsQuery)) | Out-String).Trim()
-    $hash=(Get-FileHash (Join-Path $dir 'database.dump') -Algorithm SHA256).Hash.ToLowerInvariant()
-    $size=(Get-Item (Join-Path $dir 'database.dump')).Length
-    WriteUtf8 (Join-Path $dir 'manifest.txt') ("created=$stamp`r`ndatabase_sha256=$hash`r`ndatabase_bytes=$size`r`n$counts`r`nrestore=see docs/BACKUP-RESTORE.md`r`n")
-    $old=Get-ChildItem $BackupRoot -Directory | Where-Object { $_.Name -match '^\d{8}-\d{6}$' } | Sort-Object Name -Descending | Select-Object -Skip 14
-    foreach($o in $old){ Remove-Item -LiteralPath $o.FullName -Recurse -Force }
-    BackupLog "OK $stamp $size bytes $counts (removed $(@($old).Count) old)"
+     try {
+      InvokeDocker @('exec',$id,'pg_dump','-U','trade_user','-d','trade_platform','-Fc','-f',$remoteDump)
+      InvokeDocker @('exec',$id,'pg_restore','-l','-f','/dev/null',$remoteDump)
+      InvokeDocker @('cp',($id+':'+$remoteDump),(Join-Path $stage 'database.dump'))
+     } finally { & docker exec $id rm -f $remoteDump | Out-Null }
+     $counts=Sql $id (CountsQuery)
+     $hash=(Get-FileHash -LiteralPath (Join-Path $stage 'database.dump') -Algorithm SHA256).Hash.ToLowerInvariant()
+     $size=(Get-Item -LiteralPath (Join-Path $stage 'database.dump')).Length
+     WriteUtf8 (Join-Path $stage 'manifest.txt') ("created=$stamp`r`ndatabase_sha256=$hash`r`ndatabase_bytes=$size`r`n$counts`r`nrestore=see docs/BACKUP-RESTORE.md`r`n")
+     [System.IO.Directory]::Move($stage,$dir)
+    } finally { RemoveBackupFiles $stage }
+    $old=Get-ChildItem -LiteralPath $BackupRoot -Directory | Where-Object {
+     $_.Parent.FullName -eq $BackupRoot -and $_.Name -match '^\d{8}-\d{6}$' -and
+       -not ($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -and
+       (Test-Path -LiteralPath (Join-Path $_.FullName 'manifest.txt') -PathType Leaf)
+    } | Sort-Object Name -Descending | Select-Object -Skip 14
+    $removed=0
+    foreach($o in $old){
+     # Historic copies can also contain an empty documents folder. Never recurse into a backup.
+     $contents=Get-ChildItem -LiteralPath $o.FullName -Force
+     if($contents | Where-Object {
+      ($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -or
+        $_.Name -notin @('database.dump','manifest.txt','documents') -or
+        ($_.Name -eq 'documents' -and -not $_.PSIsContainer) -or
+        ($_.PSIsContainer -and ($_.Name -ne 'documents' -or
+          (Get-ChildItem -LiteralPath $_.FullName -Force | Select-Object -First 1)))
+     }){ continue }
+     $legacy=Join-Path $o.FullName 'documents'
+     if(Test-Path -LiteralPath $legacy -PathType Container){[System.IO.Directory]::Delete($legacy)}
+     RemoveBackupFiles $o.FullName
+     $removed++
+    }
+    BackupLog "OK $stamp $size bytes $counts (removed $removed old)"
     Write-Host "Backup written to $dir"
     $copyRoot=(Config)['BACKUP_COPY_DIR']
     if($copyRoot) {
      try {
-      New-Item -ItemType Directory -Force $copyRoot | Out-Null
+      $copyRoot=(New-Item -ItemType Directory -Force $copyRoot).FullName
+      if($copyRoot -eq $BackupRoot){throw 'the second-copy directory must differ from the local backup directory'}
       $target=Join-Path $copyRoot $stamp
-      Copy-Item -LiteralPath $dir -Destination $target -Recurse -Force
-      if((Get-FileHash (Join-Path $target 'database.dump') -Algorithm SHA256).Hash.ToLowerInvariant() -ne $hash){throw 'the copied database.dump differs from the original'}
-      $oldCopies=Get-ChildItem $copyRoot -Directory | Where-Object { $_.Name -match '^\d{8}-\d{6}$' } | Sort-Object Name -Descending | Select-Object -Skip 14
-      foreach($o in $oldCopies){ Remove-Item -LiteralPath $o.FullName -Recurse -Force }
+      $copyStage=Join-Path $copyRoot ".pending-$runId"
+      New-Item -ItemType Directory -Path $copyStage | Out-Null
+      try {
+       Copy-Item -LiteralPath @((Join-Path $dir 'database.dump'),(Join-Path $dir 'manifest.txt')) -Destination $copyStage
+       if((Get-FileHash -LiteralPath (Join-Path $copyStage 'database.dump') -Algorithm SHA256).Hash.ToLowerInvariant() -ne $hash){throw 'the copied database.dump differs from the original'}
+       [System.IO.Directory]::Move($copyStage,$target)
+      } finally { RemoveBackupFiles $copyStage }
       BackupLog "COPY OK $target"
       Write-Host "Second copy written to $target"
      } catch { throw ('the local backup is fine, but the second copy to '+$copyRoot+' failed: '+$_.Exception.Message) }
@@ -233,6 +285,15 @@ try {
     $record="DO `$`$ BEGIN IF to_regclass('public.t_backup_run') IS NOT NULL THEN INSERT INTO t_backup_run(folder,database_bytes) VALUES('$stamp',$size); END IF; END `$`$;"
     & docker exec $id psql -U trade_user -d trade_platform -v ON_ERROR_STOP=1 -q -c $record 2>$null | Out-Null
     if($LASTEXITCODE -ne 0){ BackupLog "WARN backup $stamp could not be recorded in the database" }
+    $heartbeat=(Config)['BACKUP_HEARTBEAT_URL']
+    if($heartbeat){
+     try {
+      $endpoint=[Uri]$heartbeat
+      if(-not $endpoint.IsAbsoluteUri -or $endpoint.Scheme -ne 'https' -or $endpoint.UserInfo){throw 'Invalid HTTPS heartbeat URL'}
+      $response=Invoke-WebRequest -UseBasicParsing -Uri $endpoint -Method Post -TimeoutSec 15 -MaximumRedirection 0
+      if([int]$response.StatusCode -lt 200 -or [int]$response.StatusCode -ge 300){throw 'Heartbeat rejected'}
+     } catch {throw 'Backup files are intact, but the external heartbeat failed. Check BACKUP_HEARTBEAT_URL privately.'}
+    }
    } catch { BackupLog ('FAILED '+$_.Exception.Message); throw }
   }
  }

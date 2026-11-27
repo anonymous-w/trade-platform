@@ -7,5 +7,7 @@
   }
   @internal path /actuator /actuator/*
   respond @internal 404
-  reverse_proxy frontend:80
+  reverse_proxy frontend:8081 {
+    header_up CF-Connecting-IP {http.request.remote.host}
+  }
 }

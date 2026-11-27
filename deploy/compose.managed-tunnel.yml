@@ -1,0 +1,6 @@
+# Optional override for the Windows stack. Configure Cloudflare's origin as http://frontend:8081.
+services:
+  tunnel:
+    command: tunnel --no-autoupdate --protocol http2 run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Set TUNNEL_TOKEN for the managed tunnel}

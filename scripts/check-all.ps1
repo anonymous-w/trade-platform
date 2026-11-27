@@ -18,7 +18,7 @@ Push-Location (Join-Path $Root 'frontend')
 try {
   if (-not (Test-Path 'node_modules')) { Step 'frontend: install (npm ci)' { npm ci --no-audit --no-fund } }
   Step 'frontend: format (Prettier)' { npx prettier --check src }
-  Step 'frontend: types (vue-tsc)' { npx vue-tsc --noEmit }
+  Step 'frontend: production build (types + Vite)' { npm run build }
   Step 'frontend: screen tests (Playwright)' { npx playwright test --reporter=line }
 } finally { Pop-Location }
 
