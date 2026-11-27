@@ -21,6 +21,9 @@ access-url.txt
 business-data/
 migration-backup/
 
+# Screenshots and build scripts used while making the user manual
+.manual-qa/
+
 # Local test output
 test-results/
 playwright-report/

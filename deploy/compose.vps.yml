@@ -1,5 +1,5 @@
 # Production stack for a 2 GB Linux VPS (XServer VPS). Managed by scripts/vps.sh; do not combine with other files.
-# The application images are built on the office PC (scripts/vps-release.ps1) and loaded here, never built here:
+# The application images are built on the office PC (scripts/vps-remote.ps1 -Action release) and loaded here, never built here:
 # compiling Java and the frontend needs 1-2 GB more memory than running them.
 x-logging: &logging
   driver: local
