@@ -123,7 +123,7 @@ class ApiIT extends ApiTestSupport {
   }
 
   @Test
-  void aContractCanBeRegisteredManuallyOnlyOnce() throws Exception {
+  void theSameManualItemCanBeRegisteredOnlyOnce() throws Exception {
     Client admin = admin();
     String contract = unique("DUP");
     var body = Map.of("contractNo", contract, "equipmentName", "Synthetic press", "quantity", "1");
@@ -131,7 +131,7 @@ class ApiIT extends ApiTestSupport {
     assertThat(first.status()).as(first.error()).isEqualTo(200);
     Res second = admin.post("/api/export-registrations", body);
     assertThat(second.status()).isEqualTo(409);
-    assertThat(second.error()).contains("同じ契約番号");
+    assertThat(second.error()).contains("同じ契約・設備名称・型番・分解部名称");
     assertThat(search(admin, "packing", contract).path("total").asLong()).isEqualTo(1);
   }
 

@@ -320,7 +320,14 @@ watch(
             <el-table-column label="削除日時" min-width="175"
               ><template #default="s">{{ formatDateTime(s.row.deleted_at) }}</template></el-table-column
             >
-            <el-table-column prop="deleted_by" label="削除者" min-width="130" />
+            <el-table-column label="削除者" min-width="130"
+              ><template #default="s"
+                >{{ s.row.deleted_by
+                }}<span v-if="s.row.replaced_by_import" class="replaced-note"
+                  >（取込み No.{{ s.row.replaced_by_import }} で置換）</span
+                ></template
+              ></el-table-column
+            >
             <el-table-column label="操作" width="180" fixed="right"
               ><template #default="s"
                 ><div class="deleted-actions">
@@ -353,6 +360,10 @@ watch(
   </template>
 </template>
 <style scoped>
+.replaced-note {
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+}
 .deleted-summary {
   justify-content: space-between;
   gap: 16px;

@@ -43,7 +43,9 @@ function daysBetween(from: string, to: string): number {
 
 /** Status of one yearly record on the detail page, using the server's business date. */
 export function yearStatus(due: string | null, completed: string | null, today: string): DeadlineStatus {
-  if (completed) return 'DONE';
+  // A completion date in the future (e.g. a plan in the wrong column) does not complete the year yet,
+  // the same rule as the server's list and reminders. ISO dates compare as text.
+  if (completed && completed <= today) return 'DONE';
   if (!due) return 'NONE';
   const days = daysBetween(today, due);
   return days < 0 ? 'OVERDUE' : days <= SOON_DAYS ? 'SOON' : 'SCHEDULED';
@@ -56,12 +58,20 @@ export function cleanYearText(text: unknown): string {
     : '';
 }
 
+/** A completion date after today does not complete the year yet (see yearStatus). */
+export function futureMark(completed: unknown, today: string = businessToday()): string {
+  return typeof completed === 'string' && completed > today ? '（未来の日付・未完了）' : '';
+}
+
 /** One-line summary of a year for lists: recorded dates first, otherwise the record text. */
-export function yearSummary(item: DeadlineYearSummary | undefined): string {
+export function yearSummary(item: DeadlineYearSummary | undefined, today: string = businessToday()): string {
   if (!item) return '—';
   const completed = item.manualCompleted || item.completed;
   const planned = item.manualPlanned || item.planned;
-  const parts = [item.due && `期限 ${item.due}`, completed ? `完了 ${completed}` : planned && `予定 ${planned}`];
+  const parts = [
+    item.due && `期限 ${item.due}`,
+    completed ? `完了 ${completed}${futureMark(completed, today || businessToday())}` : planned && `予定 ${planned}`
+  ];
   return parts.filter(Boolean).join(' ・ ') || cleanYearText(item.text).replace(/\s+/g, ' ') || '—';
 }
 

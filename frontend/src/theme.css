@@ -691,6 +691,10 @@ button {
   font-weight: 500;
   color: var(--app-text);
 }
+.record-confirm-content .record-confirm-warning {
+  margin: 12px 0 0;
+  color: var(--el-color-danger);
+}
 .record-confirm-facts {
   margin: 14px 0 0;
   padding: 12px;

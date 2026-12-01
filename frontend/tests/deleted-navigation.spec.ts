@@ -91,3 +91,13 @@ test('detail ignores external and unrelated return destinations',async({page})=>
 test('clear resets recycle filters, URL, page and selection using the real query path',async({page})=>{
  const calls=await setup(page);await page.goto('/admin/deleted?type=deadline&keyword=Machine&page=2');await page.locator('.el-table__body-wrapper .el-checkbox').first().click();await expect(page.getByRole('button',{name:'選択解除',exact:true})).toBeVisible();await page.locator('.management-search').getByRole('button',{name:'クリア',exact:true}).click();await expect.poll(()=>calls.at(-1)?.searchParams.get('type')).toBe('all');expect(calls.at(-1)?.searchParams.get('keyword')||'').toBe('');expect(calls.at(-1)?.searchParams.get('page')).toBe('0');await expect(page.getByRole('button',{name:'選択解除',exact:true})).toHaveCount(0);await expect(page.getByLabel('削除済みデータの検索',{exact:true})).toHaveValue('');await page.reload();await expect(page.locator('.deleted-search .el-select')).toContainText('すべてのデータ')
 })
+test('a record entered by hand that an import replaced is marked and restored only with a warning',async({page})=>{
+ await setup(page);let body=''
+ await page.route('**/api/business-records/deleted?**',route=>route.fulfill({json:{rows:[{kind:'invoice-source',id:5,contract_no:'C-HAND',equipment_name:'Lathe',deleted_at:'2026-11-16T01:02:00Z',deleted_by:'admin',version:2,replaced_by_import:7}],total:1}}))
+ await page.route('**/api/business-records/invoice-source/5',route=>route.fulfill({json:{version:2,deleted:true,replacedByImport:7,fields:{contractNo:'C-HAND',goods:'Lathe'}}}))
+ await page.route('**/api/business-records/invoice-source/5/restore',route=>{body=route.request().postData()||'';return route.fulfill({json:{deleted:false}})})
+ await page.goto('/exports/deleted?scope=exports');await expect(page.locator('.el-table')).toContainText('取込み No.7 で置換')
+ await page.getByRole('button',{name:'復元',exact:true}).click();const dialog=page.getByRole('dialog',{name:'復元の確認'})
+ await expect(dialog).toContainText('取込管理番号 7');await expect(dialog).toContainText('重複して数量・金額が計上されます')
+ await dialog.getByRole('button',{name:'復元',exact:true}).click();await expect.poll(()=>body).toContain('"restoreReplaced":true')
+})

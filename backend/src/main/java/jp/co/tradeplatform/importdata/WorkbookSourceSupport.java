@@ -232,7 +232,13 @@ public final class WorkbookSourceSupport {
       if (!formula.isEmpty() && v.isBlank())
         warnings.add(address + "：" + label + "の数式保存結果がありません。再計算せず空欄として保持します");
       if (formula.contains("[")) warnings.add(address + "：" + label + "は外部参照の保存結果です。参照元を確認してください");
-      return decimal(v, address + " " + label, positive, required, warnings);
+      BigDecimal n = decimal(v, address + " " + label, positive, required, warnings);
+      boolean binary =
+          cell != null
+              && (cell.getCellType() == CellType.NUMERIC
+                  || cell.getCellType() == CellType.FORMULA
+                      && cell.getCachedFormulaResultType() == CellType.NUMERIC);
+      return binary ? excel15(n) : n;
     }
 
     public Map<String, PackingWorkbookParser.SourceCell> raw(int r, int first, int last) {
@@ -249,6 +255,31 @@ public final class WorkbookSourceSupport {
       }
       return result;
     }
+  }
+
+  /**
+   * Excel keeps numbers as binary floating point and shows 15 significant digits; the file text has
+   * up to 17 (6.2054999999999998 for 6.2055). Values with 16-17 significant digits are rounded to the
+   * 15 that Excel shows. Exact decimals written as text, or with more digits, are kept. The original
+   * cell text stays in rawCells.
+   */
+  public static BigDecimal excel15(BigDecimal n) {
+    if (n == null || n.signum() == 0) return n;
+    int digits = n.stripTrailingZeros().precision();
+    if (digits < 16 || digits > 17) return n;
+    return n.round(new java.math.MathContext(15, java.math.RoundingMode.HALF_UP)).stripTrailingZeros();
+  }
+
+  /** Line breaks, inner spaces, brackets or full-width letters keep a contract from matching other data. */
+  public static Optional<String> contractNotice(String contract) {
+    if (contract == null || contract.isBlank()) return Optional.empty();
+    if (contract.matches("(?s).*[\\s\\u3000].*"))
+      return Optional.of("契約番号に改行・空白が含まれています。他の資料（インボイス・期限管理表等）と照合できない場合があります");
+    if (contract.matches(".*[()（）\\[\\]［］【】].*"))
+      return Optional.of("契約番号に括弧書きが含まれています。注記は別の列に分けると他の資料と照合できます");
+    if (!Normalizer.normalize(contract, Normalizer.Form.NFKC).equals(contract))
+      return Optional.of("契約番号に全角英数字が含まれています。他の資料の半角表記とは照合できません");
+    return Optional.empty();
   }
 
   public static BigDecimal decimal(

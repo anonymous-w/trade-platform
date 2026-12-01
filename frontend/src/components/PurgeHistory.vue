@@ -22,7 +22,13 @@ const labels: Record<string, string> = {
     registration: '手入力',
     deadline: '5年間監視'
   },
-  actions: Record<string, string> = { UPDATE: '編集', DELETE: '削除', RESTORE: '復元', PURGE: '完全削除' };
+  actions: Record<string, string> = {
+    UPDATE: '編集',
+    DELETE: '削除',
+    RESTORE: '復元',
+    PURGE: '完全削除',
+    REVIEW: '要確認の確認'
+  };
 let sequence = 0,
   eventSequence = 0;
 async function load() {

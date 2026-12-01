@@ -93,7 +93,8 @@ class PackingWorkbookParserTest {
   void excelFloatingPointDigitsAreNotRejected() throws Exception {
     cell(4, 12).getCTCell().setV("0.10300000000000001");
     var r = parse().rows().getFirst();
-    assertEquals(new BigDecimal("0.10300000000000001"), r.volumeM3());
+    // Kept as Excel shows it (15 significant digits); the cell text stays in rawCells.
+    assertEquals(new BigDecimal("0.103"), r.volumeM3());
     assertEquals("0.10300000000000001", r.rawCells().get("M").value());
   }
 

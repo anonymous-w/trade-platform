@@ -70,6 +70,71 @@ public final class InvoiceWorkbookParser {
     return null;
   }
 
+  /**
+   * The contract total (契約総額) against the sum of the contract's line amounts. Only checked when
+   * every line has an amount; differences below one yen are rounding.
+   */
+  static List<SourceRow> checkContractTotals(List<SourceRow> rows) {
+    Map<String, List<SourceRow>> byContract = new LinkedHashMap<>();
+    for (var row : rows)
+      if (!row.contractNo().isBlank())
+        byContract.computeIfAbsent(row.contractNo(), k -> new ArrayList<>()).add(row);
+    Map<SourceRow, String> notes = new IdentityHashMap<>();
+    for (var contract : byContract.values()) {
+      Set<BigDecimal> totals = new TreeSet<>();
+      for (var row : contract)
+        if (row.contractTotal() != null) totals.add(row.contractTotal().stripTrailingZeros());
+      if (totals.isEmpty()) continue;
+      String note;
+      if (totals.size() > 1) note = "同じ契約で契約総額が行ごとに異なります。原文を確認してください";
+      else if (contract.stream().anyMatch(r -> r.total() == null)) continue;
+      else {
+        BigDecimal sum =
+            contract.stream().map(SourceRow::total).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal stated = totals.iterator().next();
+        if (sum.subtract(stated).abs().compareTo(BigDecimal.ONE) < 0) continue;
+        note =
+            "契約内の明細金額の合計 "
+                + sum.stripTrailingZeros().toPlainString()
+                + " が契約総額 "
+                + stated.toPlainString()
+                + " と一致しません。原文を確認してください";
+      }
+      for (var row : contract) notes.put(row, note);
+    }
+    if (notes.isEmpty()) return rows;
+    List<SourceRow> result = new ArrayList<>();
+    for (var r : rows) {
+      String note = notes.get(r);
+      if (note == null) {
+        result.add(r);
+        continue;
+      }
+      List<String> warnings = new ArrayList<>(r.warnings());
+      warnings.add("Excel " + r.sourceRow() + "行：" + note);
+      result.add(
+          new SourceRow(
+              r.sourceRow(),
+              r.contractNo(),
+              r.sequenceNo(),
+              r.goods(),
+              r.modelNo(),
+              r.maker(),
+              r.manufacturingDate(),
+              r.quantity(),
+              r.quantityUnit(),
+              r.unitPrice(),
+              r.total(),
+              r.contractTotal(),
+              r.contractParty(),
+              r.currencyCode(),
+              List.copyOf(warnings),
+              r.errors(),
+              r.rawCells()));
+    }
+    return result;
+  }
+
   public Parsed parse(byte[] bytes) {
     checkZip(bytes);
     try (XSSFWorkbook book = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
@@ -102,6 +167,7 @@ public final class InvoiceWorkbookParser {
             model = read.text(r, cols.get("modelNo"), warnings);
         if (contract.isBlank()) errors.add("契約番号が空欄で、明示された結合範囲からも確認できません");
         else contracts.add(contract);
+        WorkbookSourceSupport.contractNotice(contract).ifPresent(warnings::add);
         if (goods.isBlank() && model.isBlank()) errors.add("商品名と型番が両方空欄です");
         String sequence = read.text(r, cols.get("sequenceNo"), warnings),
             maker = read.text(r, cols.get("maker"), warnings),
@@ -125,6 +191,18 @@ public final class InvoiceWorkbookParser {
         // The explicitly merged contract total is contract-level information, not an item total.
         BigDecimal contractTotal =
             read.number(r, cols.get("contractTotal"), "契約総額(JPY)", false, true, true, warnings);
+        // The totals are summed per contract, so a line amount that is not quantity × unit price
+        // (beyond rounding to the yen) must be checked against the original.
+        if (quantity != null && price != null && total != null) {
+          BigDecimal expected = quantity.multiply(price);
+          if (expected.subtract(total).abs().compareTo(BigDecimal.ONE) >= 0)
+            warnings.add(
+                "明細金額 "
+                    + total.toPlainString()
+                    + " が 数量×単価（"
+                    + expected.stripTrailingZeros().toPlainString()
+                    + "）と一致しません。原文を確認してください");
+        }
         final int line = r + 1;
         rows.add(
             new SourceRow(
@@ -147,6 +225,7 @@ public final class InvoiceWorkbookParser {
                 read.raw(r, first, last)));
       }
       if (rows.isEmpty()) throw bad("インボイス明細がありません");
+      rows = checkContractTotals(rows);
       return new Parsed(
           sheet.getSheetName(),
           layout.headerRow() + 1,

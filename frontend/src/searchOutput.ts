@@ -26,8 +26,10 @@ export interface TableColumn {
   label?: string;
 }
 export const outputSelectionKey: InjectionKey<OutputSelection> = Symbol('search-output-selection');
+// An empty value stays an empty cell, so number columns can be summed and filtered in Excel
+// (the print view shows "—").
 export function csvCell(value: unknown) {
-  let text = value == null || value === '' ? '—' : String(value);
+  let text = value == null ? '' : String(value);
   if (/^[\s]*[=+@\-]/.test(text) && !/^-[0-9]+(?:\.[0-9]+)?$/.test(text)) text = "'" + text;
   return '"' + text.replace(/"/g, '""') + '"';
 }

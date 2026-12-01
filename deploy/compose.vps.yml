@@ -40,6 +40,8 @@ services:
       COOKIE_SECURE: 'true'
       # Warn administrators when the daily backup (scripts/vps.sh backup) has not succeeded.
       BACKUP_CHECK_ENABLED: 'true'
+      # ...and when the office PC has not received a copy for 3 days (scripts/vps-remote.ps1 -Action pull).
+      BACKUP_OFFSITE_CHECK: 'true'
     depends_on:
       db: {condition: service_healthy}
     networks: [appnet]

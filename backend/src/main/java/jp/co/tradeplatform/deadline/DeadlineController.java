@@ -1,6 +1,7 @@
 package jp.co.tradeplatform.deadline;
 
 import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 import jakarta.servlet.http.HttpServletRequest;
@@ -11,6 +12,7 @@ import java.util.*;
 import jp.co.tradeplatform.common.SearchText;
 import jp.co.tradeplatform.config.RecordPermission;
 import jp.co.tradeplatform.importdata.ImportPreviewTokens;
+import jp.co.tradeplatform.importdata.ContractRevisions;
 import jp.co.tradeplatform.notification.NotificationService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.*;
@@ -51,8 +53,83 @@ public class DeadlineController {
       byte[] bytes,
       DeadlineParser.Parsed parsed) {}
 
+  /**
+   * One record of the file. {@code id} is the saved record with the same five identifying fields
+   * ({@code deleted} / {@code manual}: deleted, or registered on screen; neither is updated from
+   * Excel) and {@code changes} what the file changes in its source values; without one, {@code
+   * similar} lists the saved records of the same contract number (an identifying field may have been
+   * corrected in Excel or on screen), which need a decision by a person.
+   */
   private record Candidate(
-      DeadlineParser.Entry data, String key, Long id, long version, boolean conflict) {}
+      DeadlineParser.Entry data,
+      String key,
+      Long id,
+      long version,
+      boolean conflict,
+      List<Map<String, Object>> similar,
+      boolean deleted,
+      boolean manual,
+      List<Map<String, String>> changes) {}
+
+  /** Source fields compared with the saved record (the identifying fields are equal by key). */
+  private static final String[][] COMPARED = {
+    {"permitDate", "許可日"},
+    {"validUntil", "有効期限"},
+    {"installationDate", "設置日"},
+    {"reportDueDate", "報告提出期限"},
+    {"blDate", "貨物B/L日付"},
+    {"personInCharge", "担当者"},
+    {"responsiblePerson", "責任者"},
+    {"conditions", "条件内容"}
+  };
+
+  private static final String[][] YEAR_FIELDS = {
+    {"dueDate", "期限日"}, {"plannedDate", "予定日"}, {"completedDate", "完了日"}, {"rawText", "記録"}
+  };
+
+  private static String plain(JsonNode n) {
+    if (n == null || n.isMissingNode() || n.isNull()) return "";
+    return n.isValueNode() ? n.asText().strip() : n.toString();
+  }
+
+  private static void compare(List<Map<String, String>> out, String label, JsonNode was, JsonNode now) {
+    String before = plain(was), after = plain(now);
+    if (!before.equals(after)) out.add(Map.of("field", label, "before", before, "after", after));
+  }
+
+  /** What the file changes in a saved record's source values (screen corrections are separate). */
+  private List<Map<String, String>> changes(DeadlineParser.Entry e, String saved) {
+    JsonNode before = json.readTree(saved), after = json.valueToTree(e);
+    List<Map<String, String>> out = new ArrayList<>();
+    for (String[] f : COMPARED) compare(out, f[1], before.get(f[0]), after.get(f[0]));
+    Map<Integer, JsonNode> was = new TreeMap<>(), now = new TreeMap<>();
+    for (JsonNode y : before.path("years")) was.put(y.path("year").asInt(), y);
+    for (JsonNode y : after.path("years")) now.put(y.path("year").asInt(), y);
+    Set<Integer> years = new TreeSet<>(was.keySet());
+    years.addAll(now.keySet());
+    for (int y : years)
+      for (String[] f : YEAR_FIELDS) {
+        JsonNode a = was.containsKey(y) ? was.get(y).get(f[0]) : null,
+            b = now.containsKey(y) ? now.get(y).get(f[0]) : null;
+        // Each line of a year's text starts with its Excel row ("Excel 5行："), which moves when a
+        // row is inserted above: compare the text itself.
+        if (f[0].equals("rawText")) {
+          String was0 = withoutRows(plain(a)), now0 = withoutRows(plain(b));
+          if (!was0.equals(now0))
+            out.add(Map.of("field", y + "年目 " + f[1], "before", was0, "after", now0));
+        } else compare(out, y + "年目 " + f[1], a, b);
+      }
+    return out;
+  }
+
+  private static final java.util.regex.Pattern ROW_PREFIX =
+      java.util.regex.Pattern.compile(
+          "^\\s*Excel\\s*\\d+(?:\\s*[〜~-]\\s*\\d+)?\\s*行\\s*[：:]\\s*",
+          java.util.regex.Pattern.MULTILINE);
+
+  static String withoutRows(String text) {
+    return ROW_PREFIX.matcher(text).replaceAll("").strip();
+  }
 
   private Upload upload(MultipartFile file, HttpServletRequest request) throws Exception {
     request.setAttribute("notification.fileName", file.getOriginalFilename());
@@ -102,23 +179,86 @@ public class DeadlineController {
       String key = key(e);
       var found =
           db.queryForList(
-              "SELECT permit_id,version FROM t_deadline_permit WHERE import_key=:key",
+              "SELECT permit_id,version,deleted_at IS NOT NULL AS deleted,"
+                  + "COALESCE(source_data->>'registrationMethod'='MANUAL',false) AS manual,"
+                  + "source_data::text AS source FROM t_deadline_permit WHERE import_key=:key",
               Map.of("key", key));
+      boolean deleted = !found.isEmpty() && Boolean.TRUE.equals(found.get(0).get("deleted"));
+      boolean manual = !found.isEmpty() && Boolean.TRUE.equals(found.get(0).get("manual"));
+      List<Map<String, Object>> similar =
+          !found.isEmpty() || e.contractNo().isBlank()
+              ? List.of()
+              : db.queryForList(
+                  "SELECT p.permit_id AS \"permitId\",p.version,p.contract_no AS"
+                      + " \"contractNo\",p.product_name AS \"productName\",p.model_no AS"
+                      + " \"modelNo\",p.export_permit_no AS \"exportPermitNo\",p.service_permit_no"
+                      + " AS \"servicePermitNo\",p.overrides<>'{}'::jsonb AS"
+                      + " edited,COALESCE(p.source_data->>'registrationMethod'='MANUAL',false) AS"
+                      + " manual FROM v_deadline_permit p WHERE p.deleted_at IS NULL AND ("
+                      // The same contract also when written differently ("snk-005" / "SNK005").
+                      + ContractRevisions.looseSql("p.contract_no")
+                      + "=:c OR p.equipment_id IN (SELECT e.equipment_id FROM"
+                      + " t_deadline_equipment e JOIN t_deadline_contract k ON"
+                      + " k.contract_id=e.contract_id WHERE "
+                      + ContractRevisions.looseSql("k.contract_no")
+                      + "=:c)) ORDER BY p.permit_id",
+                  Map.of("c", ContractRevisions.looseContract(e.contractNo())));
       result.add(
           new Candidate(
               e,
               key,
               found.isEmpty() ? null : ((Number) found.get(0).get("permit_id")).longValue(),
               found.isEmpty() ? 0 : ((Number) found.get(0).get("version")).longValue(),
-              counts.get(key) > 1));
+              counts.get(key) > 1,
+              similar,
+              deleted,
+              manual,
+              found.isEmpty() || deleted || manual
+                  ? List.of()
+                  : changes(e, found.get(0).get("source").toString())));
     }
     return result;
+  }
+
+  /** The contract/equipment of an entry: a uniquely matching saved pair, otherwise a new one. */
+  private long equipment(DeadlineParser.Entry e) {
+    // Reuse a uniquely matching contract/equipment tuple, never the contract number alone.
+    var matches =
+        db.queryForList(
+            "SELECT e.equipment_id FROM t_deadline_equipment e JOIN t_deadline_contract c ON"
+                + " c.contract_id=e.contract_id WHERE c.contract_no=:c AND e.product_name=:p"
+                + " AND e.model_no=:m",
+            Map.of("c", e.contractNo(), "p", e.productName(), "m", e.modelNo()));
+    if (matches.size() > 1)
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "契約・設備の対応が複数あります。自動結合できません");
+    if (matches.size() == 1) return ((Number) matches.get(0).get("equipment_id")).longValue();
+    long contract =
+        db.queryForObject(
+            "INSERT INTO t_deadline_contract(contract_no) VALUES(:no) RETURNING contract_id",
+            Map.of("no", e.contractNo()),
+            Long.class);
+    return db.queryForObject(
+        "INSERT INTO t_deadline_equipment(contract_id,product_name,model_no)"
+            + " VALUES(:c,:p,:m) RETURNING equipment_id",
+        Map.of("c", contract, "p", e.productName(), "m", e.modelNo()),
+        Long.class);
   }
 
   private String token(Upload u, List<Candidate> candidates) {
     return hash(
         (u.hash()
-                + candidates.stream().map(c -> c.key() + ":" + c.id() + ":" + c.version()).toList())
+                + candidates.stream()
+                    .map(
+                        c ->
+                            c.key()
+                                + ":"
+                                + c.id()
+                                + ":"
+                                + c.version()
+                                + c.similar().stream()
+                                    .map(m -> "~" + m.get("permitId") + ":" + m.get("version"))
+                                    .toList())
+                    .toList())
             .getBytes(StandardCharsets.UTF_8));
   }
 
@@ -137,26 +277,47 @@ public class DeadlineController {
                 + " OR content_sha256=:content",
             Map.of("hash", u.hash(), "content", u.contentHash()));
     List<Map<String, Object>> rows = new ArrayList<>();
-    int added = 0, existing = 0, errors = 0;
+    boolean admin = request.isUserInRole("ADMIN");
+    int added = 0, existing = 0, errors = 0, similar = 0, changed = 0;
     for (var c : candidates) {
       boolean invalid = c.conflict() || !c.data().errors().isEmpty();
+      boolean update = !invalid && c.id() != null && !c.changes().isEmpty();
       if (invalid) errors++;
-      else if (c.id() == null) added++;
-      else existing++;
+      else if (c.id() != null) {
+        existing++;
+        if (update) changed++;
+      } else if (!c.similar().isEmpty()) similar++;
+      else added++;
       Map<String, Object> row = new LinkedHashMap<>();
       row.put("data", c.data());
       row.put("existingId", c.id());
       row.put("version", c.version());
       row.put("invalid", invalid);
       row.put("conflict", c.conflict());
-      row.put("action", invalid || c.id() != null ? "SKIP" : "ADD");
+      row.put("similar", c.similar());
+      row.put("existingDeleted", c.deleted());
+      row.put("existingManual", c.manual());
+      row.put("changes", c.changes());
+      row.put(
+          "status",
+          invalid
+              ? "ERROR"
+              : update
+                  ? "CHANGED"
+                  : c.id() != null ? "EXISTING" : c.similar().isEmpty() ? "NEW" : "SIMILAR");
+      // A saved record whose source values the file changes is updated by default (administrators);
+      // an unchanged one is skipped. Same contract, different identifying fields: no default, a
+      // person decides (add or update one).
+      row.put(
+          "action",
+          invalid
+              ? "SKIP"
+              : update
+                  ? (admin ? "UPDATE" : "SKIP")
+                  : c.id() != null ? "SKIP" : c.similar().isEmpty() ? "ADD" : null);
       rows.add(row);
     }
-    notifications.record(
-        user.getName(),
-        "deadline-upload:" + u.hash(),
-        NotificationService.Type.FILE_UPLOAD,
-        u.name() + " の期限管理表をプレビューしました（未保存）。");
+    // A preview saves nothing, so it no longer adds a notification (only the saved import does).
     Map<String, Object> result = new LinkedHashMap<>();
     result.put("fileName", u.name());
     result.put("fileHash", u.hash());
@@ -181,6 +342,8 @@ public class DeadlineController {
         "reviewRows", candidates.stream().filter(c -> !c.data().warnings().isEmpty()).count());
     result.put("newCount", added);
     result.put("existingCount", existing);
+    result.put("similarCount", similar);
+    result.put("changedCount", changed);
     result.put("errorCount", errors);
     result.put("canImport", errors == 0);
     result.put("alreadyImported", !duplicates.isEmpty());
@@ -240,8 +403,19 @@ public class DeadlineController {
 
     if (candidates.stream().anyMatch(c -> c.conflict() || !c.data().errors().isEmpty()))
       throw DeadlineParser.bad("契約番号等にエラーがあります。全件を修正して再度プレビューしてください。今回は保存していません");
-    if (!request.isUserInRole("ADMIN") && choices.containsValue("UPDATE"))
+    if (!request.isUserInRole("ADMIN")
+        && choices.values().stream().anyMatch(v -> v != null && v.startsWith("UPDATE")))
       throw new ResponseStatusException(HttpStatus.FORBIDDEN, "既存記録の更新には管理者権限が必要です");
+    long undecided =
+        candidates.stream()
+            .filter(c -> !c.similar().isEmpty() && !c.conflict() && c.data().errors().isEmpty())
+            .filter(c -> choices.get(String.valueOf(c.data().sourceRow())) == null)
+            .count();
+    if (undecided > 0)
+      throw DeadlineParser.bad(
+          "同じ契約番号（表記の違いを含む）の既存記録と内容が異なる行 "
+              + undecided
+              + " 件の取込方法（追加・既存記録の更新・スキップ）を選択してください");
     if (choices.size() != candidates.size()) throw DeadlineParser.bad("全件の取込方法を選択してください");
     if (choices.values().stream().allMatch("SKIP"::equals)) {
       var saved =
@@ -274,12 +448,27 @@ public class DeadlineController {
     }
     int added = 0, updated = 0, skipped = 0, failed = 0;
     List<MapSqlParameterSource> logs = new ArrayList<>();
+    Set<Long> targets = new HashSet<>();
     for (var c : candidates) {
       var e = c.data();
       String action = choices.get(String.valueOf(e.sourceRow()));
-      if (!Set.of("ADD", "UPDATE", "SKIP").contains(action == null ? "" : action))
+      if (action == null
+          || !(Set.of("ADD", "UPDATE", "SKIP").contains(action)
+              || action.matches("UPDATE:[1-9][0-9]{0,17}")))
         throw DeadlineParser.bad("取込方法が不正です");
       Long id = c.id();
+      // "UPDATE:<id>": this row is a corrected version of the chosen saved record of the contract.
+      Map<String, Object> chosen = null;
+      if (action.startsWith("UPDATE:")) {
+        long target = Long.parseLong(action.substring(7));
+        chosen =
+            c.similar().stream()
+                .filter(m -> ((Number) m.get("permitId")).longValue() == target)
+                .findFirst()
+                .orElseThrow(() -> DeadlineParser.bad("更新する既存記録を確認してください"));
+        id = target;
+        action = "UPDATE";
+      }
       String source = json.writeValueAsString(e);
       if (c.conflict() || !e.errors().isEmpty()) {
         if (!action.equals("SKIP")) throw DeadlineParser.bad("エラー行は登録できません");
@@ -287,19 +476,23 @@ public class DeadlineController {
         failed++;
       } else if (action.equals("SKIP")) skipped++;
       else {
-        if (action.equals("ADD") && id != null)
+        if (action.equals("ADD") && c.id() != null)
           throw new ResponseStatusException(HttpStatus.CONFLICT, "既存記録は追加できません。更新またはスキップを選択してください");
         if (action.equals("UPDATE") && id == null) throw DeadlineParser.bad("新規記録は更新できません");
+        if (action.equals("UPDATE") && !targets.add(id))
+          throw DeadlineParser.bad("同じ既存記録を複数の行で更新することはできません");
+        // Values corrected on screen stay in force (stored separately, they win over the source); only
+        // deleted records and records registered by hand are not updated from Excel.
         if (action.equals("UPDATE")
             && Boolean.TRUE.equals(
                 db.queryForObject(
-                    "SELECT deleted_at IS NOT NULL OR overrides<>'{}'::jsonb OR"
-                        + " source_data->>'registrationMethod'='MANUAL' FROM t_deadline_permit"
-                        + " WHERE permit_id=:id",
+                    "SELECT deleted_at IS NOT NULL OR"
+                        + " COALESCE(source_data->>'registrationMethod'='MANUAL',false) FROM"
+                        + " t_deadline_permit WHERE permit_id=:id FOR UPDATE",
                     Map.of("id", id),
                     Boolean.class)))
           throw new ResponseStatusException(
-              HttpStatus.CONFLICT, "画面で修正・削除された記録です。詳細を確認してください。原資料の上書きは行いません");
+              HttpStatus.CONFLICT, "削除済み、または画面で登録された記録はExcelから更新できません。詳細を確認してください");
         MapSqlParameterSource p =
             new MapSqlParameterSource("key", c.key())
                 .addValue("export", e.exportPermitNo())
@@ -315,33 +508,7 @@ public class DeadlineController {
                 .addValue("data", source)
                 .addValue("user", user.getName());
         if (id == null) {
-          // Reuse a uniquely matching contract/equipment tuple, never the contract number alone.
-          var equipmentMatches =
-              db.queryForList(
-                  "SELECT e.equipment_id FROM t_deadline_equipment e JOIN t_deadline_contract c ON"
-                      + " c.contract_id=e.contract_id WHERE c.contract_no=:c AND e.product_name=:p"
-                      + " AND e.model_no=:m",
-                  Map.of("c", e.contractNo(), "p", e.productName(), "m", e.modelNo()));
-          if (equipmentMatches.size() > 1)
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "契約・設備の対応が複数あります。自動結合できません");
-          long equipment;
-          if (equipmentMatches.size() == 1)
-            equipment = ((Number) equipmentMatches.get(0).get("equipment_id")).longValue();
-          else {
-            long contract =
-                db.queryForObject(
-                    "INSERT INTO t_deadline_contract(contract_no) VALUES(:no) RETURNING"
-                        + " contract_id",
-                    Map.of("no", e.contractNo()),
-                    Long.class);
-            equipment =
-                db.queryForObject(
-                    "INSERT INTO t_deadline_equipment(contract_id,product_name,model_no)"
-                        + " VALUES(:c,:p,:m) RETURNING equipment_id",
-                    Map.of("c", contract, "p", e.productName(), "m", e.modelNo()),
-                    Long.class);
-          }
-          p.addValue("equipment", equipment);
+          p.addValue("equipment", equipment(e));
           id =
               db.queryForObject(
                   """
@@ -351,6 +518,24 @@ public class DeadlineController {
                   p,
                   Long.class);
           added++;
+        } else if (chosen != null) {
+          // The identifying fields change too: new permit numbers, and the contract/equipment of the
+          // corrected product name or model.
+          p.addValue("id", id)
+              .addValue("version", ((Number) chosen.get("version")).longValue())
+              .addValue("equipment", equipment(e));
+          int n =
+              db.update(
+                  """
+                  UPDATE t_deadline_permit SET equipment_id=:equipment,import_key=:key,export_permit_no=:export,service_permit_no=:service,
+                  permit_date=:permitDate,valid_until=:expiry,installation_date=:installation,report_due_date=:report,bl_date=:bl,
+                  person_in_charge=:person,responsible_person=:responsible,conditions_text=:conditions,source_data=CAST(:data AS jsonb),version=version+1,updated_by=:user,updated_at=CURRENT_TIMESTAMP
+                  WHERE permit_id=:id AND version=:version
+                  """,
+                  p);
+          if (n != 1)
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "登録済みデータが変更されました。再プレビューしてください");
+          updated++;
         } else {
           p.addValue("id", id).addValue("version", c.version());
           int n =
@@ -579,8 +764,9 @@ public class DeadlineController {
     }
     if (batch != null) {
       where.append(
+          // The records this import added or updated (not the saved ones it skipped).
           " AND EXISTS(SELECT 1 FROM t_deadline_import_row ir WHERE ir.permit_id=p.permit_id AND"
-              + " ir.import_id=:batch)");
+              + " ir.import_id=:batch AND ir.action IN ('ADD','UPDATE'))");
       args.put("batch", batch);
     }
     args.put("today", today);
@@ -642,7 +828,8 @@ public class DeadlineController {
     String open =
         " FROM v_deadline_year y JOIN v_deadline_permit p ON p.permit_id=y.permit_id WHERE"
             + " p.deleted_at IS NULL AND y.source_due_date IS NOT NULL AND"
-            + " COALESCE(y.manual_completed_date,y.source_completed_date) IS NULL AND"
+            + " (COALESCE(y.manual_completed_date,y.source_completed_date) IS NULL OR"
+            + " COALESCE(y.manual_completed_date,y.source_completed_date)>CAST(:today AS date)) AND"
             + " y.source_due_date<=CAST(:soon AS date)";
     var counts =
         db.queryForMap(

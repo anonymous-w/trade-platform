@@ -16,7 +16,8 @@ import type {
   DeadlineImportRow,
   DeadlinePreview,
   DeadlinePreviewRow,
-  Paged
+  Paged,
+  SimilarPermit
 } from '../api/types';
 const detailColumns = useDetailColumns();
 const router = useRouter(),
@@ -49,6 +50,22 @@ const previewRows = computed(() =>
 const visiblePreviewRows = computed(() =>
   previewRows.value.slice((previewPage.value - 1) * 20, previewPage.value * 20)
 );
+// Rows of a saved contract whose identifying fields differ have no default: a person decides.
+const undecided = computed(() => (preview.value?.rows || []).filter(r => !r.action).length);
+// Saved records whose source values the file changes: update all / skip all (administrators).
+const changedRows = computed(() => (preview.value?.rows || []).filter(r => r.status === 'CHANGED'));
+function setChanged(action: 'UPDATE' | 'SKIP') {
+  for (const r of changedRows.value) r.action = action;
+}
+function changeText(c: { field: string; before: string; after: string }) {
+  return `${c.field}：${c.before || '（空欄）'} → ${c.after || '（空欄）'}`;
+}
+function similarText(s: SimilarPermit, contract?: string) {
+  const permits = [s.exportPermitNo, s.servicePermitNo].filter(Boolean).join(' / ') || '許可番号なし';
+  // A contract number written differently ("snk-005" / "SNK005") is named.
+  const written = contract !== undefined && s.contractNo !== contract ? `・契約番号「${s.contractNo}」` : '';
+  return `管理番号 ${s.permitId}：${s.productName || '—'} ${s.modelNo || ''}（${permits}）${s.edited ? '・画面で修正あり' : ''}${s.manual ? '・画面で登録' : ''}${written}`;
+}
 function choose(e: Event) {
   const input = e.target as HTMLInputElement;
   let file = input.files?.[0] || null;
@@ -89,7 +106,8 @@ async function save() {
     !ack.value ||
     busy.value ||
     preview.value.canImport === false ||
-    preview.value.errorCount > 0
+    preview.value.errorCount > 0 ||
+    undecided.value > 0
   )
     return;
   busy.value = true;
@@ -165,10 +183,25 @@ const actionLabels: Record<string, string> = { ADD: '追加', UPDATE: '更新', 
       </div>
       <template v-if="preview"
         ><ImportPreviewSummary :preview="preview" /><el-alert
-          v-if="preview.alreadyImported && canUpdate"
-          title="既存記録はスキップが初期値です。更新する場合は各行で明示的に選択してください。"
-          type="info"
+          v-if="preview.changedCount"
+          :title="
+            canUpdate
+              ? `登録済みの記録のうち ${preview.changedCount} 件は、今回のExcelで内容が変わっています（期限日・完了日など）。初期値は「原資料を更新」です。画面で修正した項目は、更新後も画面の値が優先されます。`
+              : `登録済みの記録のうち ${preview.changedCount} 件は、今回のExcelで内容が変わっています。既存記録の更新には管理者権限が必要です。管理者に取込みを依頼してください。`
+          "
+          :type="canUpdate ? 'info' : 'warning'"
           :closable="false"
+          show-icon
+          ><div v-if="canUpdate" class="bulk-actions">
+            <el-button size="small" :disabled="busy" @click="setChanged('UPDATE')">変更ありを全て更新</el-button
+            ><el-button size="small" :disabled="busy" @click="setChanged('SKIP')">変更ありを全てスキップ</el-button>
+          </div></el-alert
+        ><el-alert
+          v-if="preview.similarCount"
+          :title="`同じ契約番号（表記の違いを含む）の既存記録があり、契約番号の表記・商品名・型番・許可番号のいずれかが異なる行が ${preview.similarCount} 件あります。別の記録として追加するか、既存記録の修正版として更新するか（管理者）を各行で選択してください。`"
+          :type="undecided ? 'warning' : 'success'"
+          :closable="false"
+          show-icon
         /><el-tabs v-model="previewFilter" @tab-change="previewPage = 1"
           ><el-tab-pane label="案件" name="all" /><el-tab-pane
             :label="`要確認（${preview.reviewRows ?? 0}）`"
@@ -188,13 +221,48 @@ const actionLabels: Record<string, string> = { ADD: '追加', UPDATE: '更新', 
                 s.row.invalid ? 'エラー' : s.row.data.warnings.length ? '要確認' : '詳細'
               }}</el-button></template
             ></el-table-column
-          ><el-table-column label="取込方法" width="150"
+          ><el-table-column label="既存記録" min-width="240"
             ><template #default="s"
-              ><el-select v-model="s.row.action" :disabled="busy || s.row.invalid"
+              ><span v-if="s.row.existingId && s.row.existingDeleted" class="existing-note"
+                >削除済みの記録（管理番号
+                {{
+                  s.row.existingId
+                }}）。Excelから追加・更新はできません。必要なら削除済みデータから復元してください</span
+              ><span v-else-if="s.row.existingId && s.row.existingManual" class="existing-note"
+                >画面で登録した記録（管理番号 {{ s.row.existingId }}）。Excelからは更新できません</span
+              ><template v-else-if="s.row.existingId && s.row.status === 'CHANGED'"
+                ><span>登録済み（管理番号 {{ s.row.existingId }}）・内容に変更あり</span>
+                <ul class="change-list">
+                  <li v-for="(c, i) in s.row.changes || []" :key="i">{{ changeText(c) }}</li>
+                </ul></template
+              ><span v-else-if="s.row.existingId">登録済み（管理番号 {{ s.row.existingId }}）・変更なし</span>
+              <ul v-else-if="s.row.similar?.length" class="similar-list">
+                <li v-for="item in s.row.similar" :key="item.permitId">
+                  {{ similarText(item, s.row.data?.contractNo) }}
+                </li>
+              </ul>
+              <span v-else>なし（新規）</span></template
+            ></el-table-column
+          ><el-table-column label="取込方法" width="190"
+            ><template #default="s"
+              ><el-select
+                v-model="s.row.action"
+                :disabled="busy || s.row.invalid"
+                placeholder="選択してください"
+                :aria-label="`Excel ${s.row.data.sourceRow}行の取込方法`"
                 ><el-option v-if="!s.row.existingId" label="新規追加" value="ADD" /><el-option
                   v-if="s.row.existingId && canUpdate"
                   label="原資料を更新"
-                  value="UPDATE" /><el-option label="スキップ" value="SKIP" /></el-select></template></el-table-column
+                  value="UPDATE"
+                  :disabled="s.row.existingDeleted || s.row.existingManual" /><template
+                  v-if="!s.row.existingId && canUpdate"
+                  ><el-option
+                    v-for="item in s.row.similar || []"
+                    :key="item.permitId"
+                    :label="`管理番号 ${item.permitId} を更新`"
+                    :value="`UPDATE:${item.permitId}`"
+                    :disabled="item.manual" /></template
+                ><el-option label="スキップ" value="SKIP" /></el-select></template></el-table-column
         ></el-table>
         <el-pagination
           :pager-count="5"
@@ -206,9 +274,10 @@ const actionLabels: Record<string, string> = { ADD: '追加', UPDATE: '更新', 
         <div class="review-actions">
           <el-checkbox v-model="ack" :disabled="busy || preview.canImport === false || preview.errorCount > 0"
             >要確認事項・重複候補・各行の処理を確認しました</el-checkbox
+          ><span v-if="undecided" class="undecided">取込方法が未選択の行が {{ undecided }} 件あります</span
           ><el-button
             type="primary"
-            :disabled="!ack || preview.canImport === false || preview.errorCount > 0"
+            :disabled="!ack || preview.canImport === false || preview.errorCount > 0 || undecided > 0"
             :loading="busy"
             @click="save"
             >確認して保存</el-button
@@ -345,6 +414,27 @@ const actionLabels: Record<string, string> = { ADD: '追加', UPDATE: '更新', 
   flex-wrap: wrap;
   gap: 12px;
   margin-top: 16px;
+}
+.undecided {
+  color: var(--el-color-warning-dark-2);
+  font-size: var(--text-sm);
+}
+.change-list {
+  margin: 4px 0 0;
+  padding-left: 1.1em;
+  line-height: 1.6;
+  color: var(--el-color-warning-dark-2, #a86b00);
+}
+.existing-note {
+  color: var(--el-text-color-secondary, #6b7785);
+}
+.bulk-actions {
+  margin-top: 8px;
+}
+.similar-list {
+  margin: 0;
+  padding-left: 1.1em;
+  line-height: 1.6;
 }
 .review-actions .el-checkbox {
   height: auto;

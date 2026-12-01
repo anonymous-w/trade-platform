@@ -45,6 +45,7 @@ async function act(restore = false) {
       throw new Error('他の操作で変更されています。詳細を再読込みしてください。');
     const name = meta.fields.equipmentName || meta.fields.goods || meta.fields.productName;
     const fact = (label: string, value: string) => h('div', [h('dt', label), h('dd', value)]);
+    const replaced = restore && meta.replacedByImport ? meta.replacedByImport : null;
     const content = h('div', { class: 'record-confirm-content' }, [
       h(
         'p',
@@ -54,7 +55,16 @@ async function act(restore = false) {
       h('dl', { class: 'record-confirm-facts' }, [
         fact('契約番号', meta.fields.contractNo || '—'),
         ...(name ? [fact('設備・商品', name)] : [])
-      ])
+      ]),
+      ...(replaced
+        ? [
+            h(
+              'p',
+              { class: 'record-confirm-warning' },
+              `この手入力の記録は取込み（取込管理番号 ${replaced}）で置き換えられています。復元すると、取込んだ明細と重複して数量・金額が計上されます。取込んだ明細に含まれていない場合だけ復元してください。`
+            )
+          ]
+        : [])
     ]);
     await ElMessageBox.confirm(content, restore ? '復元の確認' : '削除の確認', {
       customClass: 'record-confirm-dialog',
@@ -65,7 +75,7 @@ async function act(restore = false) {
     });
     await api(`/business-records/${props.kind}/${props.id}` + (restore ? '/restore' : ''), {
       method: restore ? 'POST' : 'DELETE',
-      body: JSON.stringify({ version: meta.version })
+      body: JSON.stringify(replaced ? { version: meta.version, restoreReplaced: true } : { version: meta.version })
     });
     ElMessage.success(restore ? '復元しました' : '削除しました');
     emit('changed');

@@ -55,17 +55,21 @@ public final class DeadlineStatus {
                ELSE 'NONE' END\
           """;
 
-  /** Per-permit aggregate over v_deadline_year; completion = manual or imported completion date. */
+  /**
+   * Per-permit aggregate over v_deadline_year; completion = manual or imported completion date that
+   * has been reached (a future completion date, e.g. a plan entered in the wrong column, does not stop
+   * the reminders).
+   */
   public static final String LATERAL_SQL =
       " "
           + """
           LEFT JOIN LATERAL (
            SELECT count(*) FILTER (WHERE y.source_due_date IS NOT NULL) AS tracked_count,
-                  count(*) FILTER (WHERE y.source_due_date IS NOT NULL AND COALESCE(y.manual_completed_date,y.source_completed_date) IS NULL
+                  count(*) FILTER (WHERE y.source_due_date IS NOT NULL AND (COALESCE(y.manual_completed_date,y.source_completed_date) IS NULL OR COALESCE(y.manual_completed_date,y.source_completed_date)>CAST(:today AS date))
                                      AND y.source_due_date<CAST(:today AS date)) AS overdue_count,
-                  min(y.source_due_date) FILTER (WHERE y.source_due_date IS NOT NULL AND COALESCE(y.manual_completed_date,y.source_completed_date) IS NULL) AS next_due_date,
+                  min(y.source_due_date) FILTER (WHERE y.source_due_date IS NOT NULL AND (COALESCE(y.manual_completed_date,y.source_completed_date) IS NULL OR COALESCE(y.manual_completed_date,y.source_completed_date)>CAST(:today AS date))) AS next_due_date,
                   (array_agg(y.year_no ORDER BY y.source_due_date) FILTER (WHERE y.source_due_date IS NOT NULL
-                     AND COALESCE(y.manual_completed_date,y.source_completed_date) IS NULL))[1] AS next_due_year
+                     AND (COALESCE(y.manual_completed_date,y.source_completed_date) IS NULL OR COALESCE(y.manual_completed_date,y.source_completed_date)>CAST(:today AS date))))[1] AS next_due_year
            FROM v_deadline_year y WHERE y.permit_id=p.permit_id) dl ON TRUE\
           """;
 }

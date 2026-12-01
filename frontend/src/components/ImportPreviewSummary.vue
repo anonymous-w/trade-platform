@@ -75,15 +75,8 @@ const headers = computed(() =>
     />
     <el-alert
       v-if="preview.duplicates?.length"
-      title="同一のファイル、または同一内容のデータが登録済みです。取込み履歴をご確認ください。"
-      type="warning"
-      show-icon
-      :closable="false"
-    />
-    <el-alert
-      v-else-if="preview.overlapContracts?.length"
-      :title="`既存の契約番号を ${preview.overlapContracts.length} 件含む別内容の資料です。差分を確認してください。既存資料への自動統合・上書きは行いません。`"
-      type="warning"
+      title="同じファイル（または同じ内容のファイル）を取り込んだ履歴があります。登録済みと同じ内容は保存されません。"
+      type="info"
       show-icon
       :closable="false"
     />

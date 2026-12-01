@@ -22,9 +22,18 @@ public class NotificationService {
     this.db = db;
   }
 
-  // Joins the caller's business transaction. One recipient/event key can be stored only once.
+  // Joins the caller's business transaction. One recipient/event key is delivered only once, also
+  // after the recipient deleted the notification (daily checks such as deadline reminders would
+  // otherwise deliver it again the next day).
   @Transactional
   public void record(String recipient, String key, Type type, String message) {
+    int fresh =
+        db.update(
+            "INSERT INTO t_notification_sent(recipient_id,event_key) VALUES(?,?) ON"
+                + " CONFLICT(recipient_id,event_key) DO NOTHING",
+            recipient,
+            key);
+    if (fresh == 0) return;
     db.update(
         "INSERT INTO t_notification(recipient_id,event_key,event_type,message) VALUES(?,?,?,?) ON"
             + " CONFLICT(recipient_id,event_key) DO NOTHING",

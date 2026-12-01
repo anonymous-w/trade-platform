@@ -116,6 +116,12 @@ class ImportIT extends ApiTestSupport {
 
   /** Deadline table (期限管理表): one record in rows 5-7, first year completed. */
   static byte[] deadlines(String contract) throws Exception {
+    return deadlines(contract, "P-" + contract, "", "2024年11月22日");
+  }
+
+  /** The same layout with a chosen permit number, person in charge and year-1 completion date. */
+  static byte[] deadlines(String contract, String permit, String person, String completed)
+      throws Exception {
     var book = new XSSFWorkbook();
     Sheet s = book.createSheet("期限管理表");
     String[] headers = {
@@ -125,22 +131,25 @@ class ImportIT extends ApiTestSupport {
     };
     for (int i = 0; i < headers.length; i++) text(s, 3, i + 2, headers[i]);
     text(s, 4, 2, contract);
-    text(s, 4, 3, "P-" + contract);
+    text(s, 4, 3, permit);
     text(s, 4, 5, "Synthetic grinder");
     text(s, 4, 6, "MODEL-D");
     text(s, 4, 7, "2024/01/05");
     text(s, 4, 12, "２０２５年１月末日");
-    text(s, 5, 12, "確認完了日：\n2024年11月22日");
+    text(s, 5, 12, "確認完了日：\n" + completed);
+    if (!person.isEmpty()) text(s, 4, 17, person);
     s.addMergedRegion(new CellRangeAddress(4, 6, 1, 1));
     text(s, 7, 1, "2");
     s.addMergedRegion(new CellRangeAddress(7, 9, 1, 1));
     return bytes(book);
   }
 
-  private static Map<String, String> confirm(JsonNode preview) {
+  /** Confirms a workbook preview with the default per-contract choices (new: add, same: skip). */
+  static Map<String, String> confirm(JsonNode preview) {
     var fields = new LinkedHashMap<String, String>();
     fields.put("previewHash", preview.path("fileHash").asText());
     fields.put("validationToken", preview.path("validationToken").asText());
+    fields.put("stateToken", preview.path("stateToken").asText());
     fields.put("acknowledgeReview", "true");
     return fields;
   }
@@ -211,12 +220,13 @@ class ImportIT extends ApiTestSupport {
     assertThat(original.statusCode()).isEqualTo(200);
     assertThat(original.body()).isEqualTo(file);
 
-    // The same file again: flagged in the preview and refused on save.
+    // The same file again: shown in the preview; every contract is already saved, nothing to save.
     JsonNode again =
         admin.upload("/api/imports/packing/preview", "copy.xlsx", file, Map.of()).body();
     assertThat(again.path("duplicates").size()).isEqualTo(1);
-    assertThat(admin.upload("/api/imports/packing", "copy.xlsx", file, confirm(again)).status())
-        .isEqualTo(409);
+    Res copy = admin.upload("/api/imports/packing", "copy.xlsx", file, confirm(again));
+    assertThat(copy.status()).isEqualTo(400);
+    assertThat(copy.error()).contains("保存する契約がありません");
     assertThat(search(admin, "packing", contract).path("total").asLong()).isEqualTo(1);
   }
 

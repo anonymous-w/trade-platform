@@ -177,6 +177,9 @@ try {
     $newest=$remoteNames[-1]
     $age=(Get-Date)-[datetime]::ParseExact($newest,'yyyyMMdd-HHmmss',$null)
     if($age.TotalHours -gt 26){throw "the newest VPS backup ($newest) is $([int]$age.TotalHours) hours old - check the VPS (vps-remote.ps1 -Action status)"}
+    # The newest copy is verified on this PC; let the application know (it warns when copies stop arriving).
+    if(-not (Test-Path -LiteralPath (Join-Path (Join-Path $PullDir $newest) 'manifest.txt'))){throw "the newest backup $newest is not on this PC"}
+    Remote ($Remote+'/vps.sh offsite '+$newest)
     PullLog "OK pulled $new, removed $removed old, newest $newest"
     Write-Host "Pulled $new new backup(s) into $PullDir; newest on the VPS: $newest"
    } catch { PullLog ('FAILED '+$_.Exception.Message); throw }

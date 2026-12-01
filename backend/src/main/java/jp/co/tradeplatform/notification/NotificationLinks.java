@@ -11,6 +11,8 @@ public final class NotificationLinks {
   private NotificationLinks() {}
 
   private static final Pattern DEADLINE = Pattern.compile("^deadline:[a-z]+:(\\d+):.*$");
+  private static final Pattern DEADLINE_DATE =
+      Pattern.compile("^deadline-(?:report|expiry):[a-z]+:(\\d+):.*$");
   private static final Pattern IMPORT =
       Pattern.compile("^(deadline|invoice|packing)-import:(\\d+)$");
   private static final Pattern UPLOAD = Pattern.compile("^(deadline|invoice|packing)-upload:.*$");
@@ -24,6 +26,7 @@ public final class NotificationLinks {
     if (key == null) return null;
     Matcher m;
     if ((m = DEADLINE.matcher(key)).matches()) return "/monitor/" + m.group(1);
+    if ((m = DEADLINE_DATE.matcher(key)).matches()) return "/monitor/" + m.group(1);
     if ((m = IMPORT.matcher(key)).matches()) {
       String batch = m.group(2);
       return switch (m.group(1)) {

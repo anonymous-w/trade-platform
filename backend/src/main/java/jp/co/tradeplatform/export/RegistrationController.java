@@ -122,13 +122,20 @@ public class RegistrationController {
     db.getJdbcTemplate()
         .execute("LOCK TABLE t_packing_source_row, t_deadline_contract IN SHARE MODE");
     p.addValue("id", id == null ? -1L : id);
+    // A contract can have several manually entered items, also next to an imported packing list
+    // (an item missing from it). A duplicate is the same item: contract, equipment, model and part.
+    // Deleted manual entries count (they can be restored); deleted or replaced imported rows do not.
     boolean found =
         Boolean.TRUE.equals(
             db.queryForObject(
                 """
                 SELECT EXISTS (
-                  SELECT 1 FROM t_export_registration WHERE contract_no=:contract AND registration_id<>:id
-                  UNION ALL SELECT 1 FROM v_packing_source_row WHERE btrim(contract_no)=:contract
+                  SELECT 1 FROM t_export_registration WHERE registration_id<>:id AND contract_no=:contract
+                    AND equipment_name=:equipment AND COALESCE(model_no,'')=COALESCE(:model,'')
+                    AND COALESCE(part_name,'')=COALESCE(:part,'')
+                  UNION ALL SELECT 1 FROM v_packing_source_row WHERE deleted_at IS NULL AND superseded_at IS NULL
+                    AND btrim(contract_no)=:contract AND btrim(equipment_name)=:equipment
+                    AND btrim(model_no)=COALESCE(:model,'') AND btrim(part_name)=COALESCE(:part,'')
                 )
                 """,
                 p,
@@ -136,7 +143,7 @@ public class RegistrationController {
     if (found)
       throw new ResponseStatusException(
           HttpStatus.CONFLICT,
-          "同じ契約番号の記録があります。輸出管理一覧または5年間監視記載で既存記録を確認してください。削除済みの記録は復元できます。重複登録はできません");
+          "同じ契約・設備名称・型番・分解部名称の記録があります。輸出管理一覧で既存記録を確認してください。削除済みの手入力記録は削除済みデータから復元できます。重複登録はできません");
   }
 
   @PostMapping

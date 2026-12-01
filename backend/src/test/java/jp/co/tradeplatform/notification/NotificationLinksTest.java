@@ -12,6 +12,8 @@ class NotificationLinksTest {
   @Test
   void businessNotificationsOpenTheirRecordOrBatch() {
     assertEquals("/monitor/4", link("deadline:overdue:4:1:2025-12-31", "DEADLINE"));
+    assertEquals("/monitor/5", link("deadline-report:final:5:2026-12-08", "DEADLINE"));
+    assertEquals("/monitor/6", link("deadline-expiry:first:6:2026-12-30", "DEADLINE"));
     assertEquals("/monitor?batch=7", link("deadline-import:7", "DATA_IMPORT"));
     assertEquals(
         "/exports?type=invoice&source=invoice&batch=3", link("invoice-import:3", "DATA_IMPORT"));

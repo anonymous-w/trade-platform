@@ -46,7 +46,7 @@ public class BusinessExportController {
         r.data->>'heightMm', r.data->>'weightKg', r.data->>'volumeM3', r.data->>'containerText',
         r.data->>'departurePort', r.data->>'destinationPort', b.file_name,
         COALESCE(NULLIF(r.data->>'sequenceNo',''),NULLIF(r.data->'rawCells'->'C'->>'value','')), r.data->>'freightAmount'
-      FROM v_packing_source_row r JOIN t_packing_import_batch b ON b.batch_id=r.batch_id WHERE r.deleted_at IS NULL
+      FROM v_packing_source_row r JOIN t_packing_import_batch b ON b.batch_id=r.batch_id WHERE r.deleted_at IS NULL AND r.superseded_at IS NULL
       """;
   // Invoice results come only from imported or manually registered invoice lines.
   private static final String INVOICE =
@@ -56,7 +56,7 @@ public class BusinessExportController {
         r.quantity::text AS quantity, r.quantity_unit, r.unit_price::text AS unit_price,
         r.line_amount::text AS line_amount, r.contract_total::text AS contract_total, r.currency_code,
         r.sequence_no, r.manufacturing_date, r.contract_party
-      FROM v_invoice_source_row r WHERE r.deleted_at IS NULL
+      FROM v_invoice_source_row r WHERE r.deleted_at IS NULL AND r.superseded_at IS NULL
       """;
 
   private static String sourceRecords(String type) {
@@ -66,7 +66,9 @@ public class BusinessExportController {
         + " source_sheet_name,COALESCE(ps.source_row,ins.source_row) AS"
         + " source_row,COALESCE(ps.version,ins.version,mr.version) AS"
         + " record_version,COALESCE(ps.deleted_at,ins.deleted_at,mr.deleted_at) AS"
-        + " deleted_at FROM ("
+        + " deleted_at,COALESCE(ps.superseded_at,ins.superseded_at) AS"
+        + " superseded_at,COALESCE(ps.superseded_by_batch,ins.superseded_by_batch) AS"
+        + " superseded_by_batch FROM ("
         + (type.equals("packing") ? PACKING : INVOICE)
         + ") records LEFT JOIN v_packing_source_row ps ON records.kind='source' AND"
         + " ps.source_id=records.record_id LEFT JOIN t_packing_import_batch pb ON"
@@ -210,7 +212,9 @@ public class BusinessExportController {
     var found =
         db.queryForList(
             "SELECT * FROM ("
-                + sourceRecords(view).replace("WHERE r.deleted_at IS NULL", "")
+                + sourceRecords(view)
+                    .replace(" AND r.superseded_at IS NULL", "")
+                    .replace("WHERE r.deleted_at IS NULL", "")
                 + ") records WHERE kind=:kind AND record_id=:id",
             p);
     if (found.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "記録が見つかりません");

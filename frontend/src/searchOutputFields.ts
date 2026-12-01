@@ -1,6 +1,6 @@
 import { packingFields, invoiceFields } from './exportResultFields';
 import type { OutputField } from './searchOutput';
-import { cleanYearText, daysText, deadlineLabel, nextDueText, deadlineYears } from './deadlineStatus';
+import { cleanYearText, daysText, deadlineLabel, nextDueText, deadlineYears, futureMark } from './deadlineStatus';
 import type { DeadlineRow } from './api/types';
 export const fields = (items: [string, string][]): OutputField[] => items.map(([key, label]) => ({ key, label }));
 export const packingOutput = packingFields.filter(field => field.key !== 'sequence_no');
@@ -15,9 +15,9 @@ export function annualText(row: DeadlineRow, year: number) {
     cleanYearText(item.text),
     item.due && '期限：' + item.due,
     item.planned && '予定：' + item.planned,
-    item.completed && '完了：' + item.completed,
+    item.completed && '完了：' + item.completed + futureMark(item.completed),
     item.manualPlanned && '手動予定：' + item.manualPlanned,
-    item.manualCompleted && '手動完了：' + item.manualCompleted,
+    item.manualCompleted && '手動完了：' + item.manualCompleted + futureMark(item.manualCompleted),
     item.manualStatus && '手動状態：' + item.manualStatus
   ]
     .filter(Boolean)
@@ -28,7 +28,7 @@ export const monitoringOutput: OutputField[] = [
   {
     key: 'next_due_date',
     label: '次の期限',
-    value: (row: DeadlineRow) => (row.next_due_date ? `${nextDueText(row)} ${daysText(row.days_left)}` : '—')
+    value: (row: DeadlineRow) => (row.next_due_date ? `${nextDueText(row)} ${daysText(row.days_left)}` : '')
   },
   ...fields([
     ['contract_no', '契約番号'],

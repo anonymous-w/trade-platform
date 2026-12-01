@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
-import { api, download, errorMessage, query, canImportData } from '../api/http';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import { api, download, errorMessage, query, canImportData, user } from '../api/http';
 import ImportFilePicker from './ImportFilePicker.vue';
 import ImportPreviewSummary from './ImportPreviewSummary.vue';
 import WorkbookSourceRows from './WorkbookSourceRows.vue';
-import type { ImportSaved, Paged, SourceRow, WorkbookBatch, WorkbookPreview } from '../api/types';
+import ContractDecisions from './ContractDecisions.vue';
+import type { ContractAction, ImportSaved, Paged, SourceRow, WorkbookBatch, WorkbookPreview } from '../api/types';
 const props = defineProps<{ kind: 'packing' | 'invoice' }>(),
   router = useRouter();
 const endpoint = computed(() => (props.kind === 'packing' ? '/imports/packing' : '/imports/invoices')),
@@ -19,7 +20,8 @@ const file = ref<File | null>(null),
   failure = ref(''),
   saved = ref<ImportSaved | null>(null),
   tab = ref('all'),
-  previewPage = ref(1);
+  previewPage = ref(1),
+  decisions = ref<Record<string, ContractAction | undefined>>({});
 // Import history is open by default so recent imports are visible without an extra click.
 const historyExpanded = ref<string[]>(['history']);
 const batches = ref<WorkbookBatch[]>([]),
@@ -43,6 +45,19 @@ const previewRows = computed(() =>
 const visiblePreviewRows = computed(() =>
   previewRows.value.slice((previewPage.value - 1) * 20, previewPage.value * 20)
 );
+// Every changed contract needs a choice, and at least one contract must be saved.
+const decided = computed(() => {
+  const contracts = preview.value?.contracts;
+  if (!contracts) return true;
+  return (
+    contracts.every(c => !!decisions.value[c.contractNo]) &&
+    contracts.some(c => ['ADD', 'REPLACE'].includes(decisions.value[c.contractNo] || ''))
+  );
+});
+const nothingNew = computed(() => {
+  const contracts = preview.value?.contracts;
+  return !!contracts?.length && contracts.every(c => c.status === 'SAME');
+});
 const canSave = computed(
   () =>
     canUpload.value &&
@@ -50,10 +65,15 @@ const canSave = computed(
     preview.value &&
     preview.value.canImport !== false &&
     !preview.value.errorCount &&
-    !preview.value.duplicates?.length &&
+    decided.value &&
     ack.value &&
     !busy.value
 );
+function defaultDecisions(p: WorkbookPreview) {
+  const result: Record<string, ContractAction | undefined> = {};
+  for (const c of p.contracts || []) result[c.contractNo] = c.defaultAction ?? undefined;
+  return result;
+}
 function choose(e: Event) {
   const input = e.target as HTMLInputElement;
   let selected = input.files?.[0] || null;
@@ -77,7 +97,9 @@ async function parse() {
   try {
     const body = new FormData();
     body.append('file', file.value);
-    preview.value = await api(endpoint.value + '/preview', { method: 'POST', body });
+    const result = await api<WorkbookPreview>(endpoint.value + '/preview', { method: 'POST', body });
+    decisions.value = defaultDecisions(result);
+    preview.value = result;
     previewPage.value = 1;
     tab.value = 'all';
   } catch (e) {
@@ -98,6 +120,8 @@ async function save() {
     body.append('previewHash', current.fileHash);
     body.append('validationToken', current.validationToken || '');
     body.append('acknowledgeReview', 'true');
+    body.append('stateToken', current.stateToken || '');
+    body.append('decisions', JSON.stringify(decisions.value));
     const result = await api<ImportSaved>(endpoint.value, { method: 'POST', body });
     saved.value = result;
     preview.value = null;
@@ -117,9 +141,31 @@ async function save() {
     busy.value = false;
   }
 }
+const HISTORY_PAGE = 50;
+const moreBatches = ref(false);
+// Newest first; after a change the list keeps as many entries as were shown (up to 500).
 async function loadBatches() {
   try {
-    batches.value = await api<WorkbookBatch[]>(endpoint.value + '/batches');
+    const shown = Math.min(500, Math.max(HISTORY_PAGE, batches.value.length));
+    const list = await api<WorkbookBatch[]>(
+      endpoint.value + '/batches' + (shown > HISTORY_PAGE ? `?size=${shown}` : '')
+    );
+    batches.value = list;
+    moreBatches.value = list.length === shown;
+  } catch (e) {
+    ElMessage.error(errorMessage(e));
+  }
+}
+async function loadOlderBatches() {
+  const oldest = batches.value.at(-1);
+  if (!oldest) return;
+  try {
+    const older = await api<WorkbookBatch[]>(
+      endpoint.value + `/batches?before=${oldest.batch_id}&size=${HISTORY_PAGE}`
+    );
+    batches.value = [...batches.value, ...older];
+    moreBatches.value = older.length === HISTORY_PAGE;
+    ElMessage.info(older.length ? `以前の取込み ${older.length} 件を履歴に追加しました` : '以前の取込みはありません');
   } catch (e) {
     ElMessage.error(errorMessage(e));
   }
@@ -163,6 +209,44 @@ function openResults(id?: number) {
     path: '/exports',
     query: { type: props.kind === 'packing' ? 'packing' : 'invoice', source: props.kind, ...(id ? { batch: id } : {}) }
   });
+}
+const isAdmin = computed(() => !!user.value?.roles.includes('ROLE_ADMIN'));
+const selectedBatch = computed(() => batches.value.find(x => x.batch_id === batch.value));
+// Administrators can cancel an import made by mistake: its rows become deleted, rows it replaced
+// are shown again, and the file can be imported again.
+async function cancelImport() {
+  const b = selectedBatch.value;
+  if (!b || b.cancelled_at || historyBusy.value) return;
+  try {
+    await ElMessageBox.confirm(
+      `取込管理番号 ${b.batch_id}（${b.file_name}）の明細 ${b.row_count} 行を削除し、この取込みで置換した明細があれば元に戻します。元ファイルと取込み履歴は残ります。取り消しますか？`,
+      '取込みの取消',
+      {
+        confirmButtonText: '取り消す',
+        cancelButtonText: 'キャンセル',
+        type: 'warning',
+        confirmButtonClass: 'el-button--danger'
+      }
+    );
+  } catch {
+    return;
+  }
+  historyBusy.value = true;
+  try {
+    const r = await api<{ deletedRows: number; restoredRows: number }>(
+      `${endpoint.value}/batches/${b.batch_id}/cancel`,
+      { method: 'POST', body: JSON.stringify({ confirmation: '取消' }) }
+    );
+    ElMessage.success(
+      `取込みを取り消しました（削除 ${r.deletedRows} 行${r.restoredRows ? `・再表示 ${r.restoredRows} 行` : ''}）`
+    );
+    await loadBatches();
+  } catch (e) {
+    ElMessage.error(errorMessage(e));
+  } finally {
+    historyBusy.value = false;
+  }
+  await loadRows();
 }
 async function original() {
   if (!batch.value) return;
@@ -213,10 +297,22 @@ onMounted(async () => {
           :page-size="20"
           layout="total,prev,pager,next"
         />
+        <ContractDecisions
+          v-if="preview.contracts?.length"
+          v-model="decisions"
+          :kind="kind"
+          :contracts="preview.contracts"
+          :disabled="busy"
+        />
+        <el-alert
+          v-if="nothingNew"
+          title="全ての契約が登録済みと同じ内容です。保存するものはありません。"
+          type="info"
+          show-icon
+          :closable="false"
+        />
         <div class="review-actions">
-          <el-checkbox
-            v-model="ack"
-            :disabled="busy || preview.canImport === false || !!preview.errorCount || !!preview.duplicates?.length"
+          <el-checkbox v-model="ack" :disabled="busy || preview.canImport === false || !!preview.errorCount"
             >取込内容および要確認事項を確認しました。</el-checkbox
           ><el-button type="primary" :disabled="!canSave" :loading="busy" @click="save">原資料として保存</el-button>
         </div></template
@@ -226,7 +322,13 @@ onMounted(async () => {
   <el-alert v-else title="取込権限がありません。管理者にお問い合わせください。" type="info" :closable="false" />
   <el-alert
     v-if="saved"
-    :title="`取込みが完了しました。取込管理番号：${saved.batchId} ／ 明細数：${saved.rowCount}行 ／ 契約数：${saved.contractCount}件 ／ 要確認：${saved.reviewRows}行`"
+    :title="
+      `取込みが完了しました。取込管理番号：${saved.batchId} ／ 明細数：${saved.rowCount}行 ／ 契約数：${saved.contractCount}件 ／ 要確認：${saved.reviewRows}行` +
+      (saved.added === undefined
+        ? ''
+        : ` ／ 契約の追加 ${saved.added}・置換 ${saved.replaced}・スキップ ${saved.skipped} 件`) +
+      (saved.manualReplaced ? ` ／ 手入力の記録 ${saved.manualReplaced} 件を削除（復元可能）` : '')
+    "
     type="success"
     :closable="false"
     show-icon
@@ -236,7 +338,7 @@ onMounted(async () => {
     <el-button type="primary" plain @click="openResults(saved.batchId)">取込データの検索結果を確認</el-button>
   </div>
   <el-collapse v-model="historyExpanded" class="import-history"
-    ><el-collapse-item title="取込み履歴（最新50件）" name="history"
+    ><el-collapse-item title="取込み履歴" name="history"
       ><section v-if="historyExpanded.includes('history')" class="panel">
         <div class="panel-body">
           <el-empty v-if="!batches.length" description="まだ原資料は保存されていません" /><template v-else
@@ -246,9 +348,22 @@ onMounted(async () => {
                   v-for="b in batches"
                   :key="b.batch_id"
                   :value="b.batch_id"
-                  :label="`取込管理番号：${b.batch_id} ｜ ${b.file_name} ｜ ${b.row_count}行・契約${b.contract_count}件`" /></el-select
+                  :label="
+                    `取込管理番号：${b.batch_id} ｜ ${b.file_name} ｜ ${b.row_count}行・契約${b.contract_count}件` +
+                    (b.cancelled_at ? '（取消済み）' : '') +
+                    (b.superseded_rows ? `（うち${b.superseded_rows}行は後の取込で置換済み）` : '')
+                  " /></el-select
+              ><el-button v-if="moreBatches" @click="loadOlderBatches">以前の取込みを表示</el-button
               ><el-button @click="original">元ファイル</el-button
-              ><el-button @click="openResults(batch)">検索結果</el-button>
+              ><el-button @click="openResults(batch)">検索結果</el-button
+              ><el-button
+                v-if="isAdmin && selectedBatch && !selectedBatch.cancelled_at"
+                type="danger"
+                plain
+                :disabled="historyBusy"
+                @click="cancelImport"
+                >この取込みを取り消す</el-button
+              >
             </div>
             <div class="import-filters">
               <el-input
@@ -266,7 +381,7 @@ onMounted(async () => {
                   page = 1;
                   loadRows();
                 "
-                >要確認のみ</el-checkbox
+                >未確認の要確認のみ</el-checkbox
               ><el-button type="primary" @click="search">検索</el-button>
             </div>
             <WorkbookSourceRows :kind="kind" :rows="rows" :loading="historyBusy" /><el-pagination

@@ -58,7 +58,8 @@ const scopeBatch = ref(readBatch()),
   page = ref(queryPage(route.query)),
   sortKey = ref(readSort()),
   sortOrder = ref<SortOrder>(queryOrder(route.query)),
-  busy = ref(false);
+  busy = ref(false),
+  today = ref('');
 const { mobile: searchMobile, open: searchOpen, toggle: toggleSearch, afterSearch } = useMobileSearchToggle();
 const activeCount = computed(() => FIELDS.filter(key => applied[key].trim()).length);
 const sortFilters = computed((): Record<string, string> =>
@@ -80,6 +81,7 @@ async function load() {
     if (request === seq) {
       rows.value = d.rows;
       total.value = d.total;
+      today.value = String((d as { today?: unknown }).today || '');
     }
   } catch (e) {
     if (request === seq) {
@@ -157,14 +159,17 @@ watch(
 );
 // Lists show one line per year (dates first); the full record text is on the detail page.
 function annual(row: DeadlineRow, year: number) {
-  return yearSummary(deadlineYears(row).find(entry => entry.year === year));
+  return yearSummary(
+    deadlineYears(row).find(entry => entry.year === year),
+    today.value
+  );
 }
 useCachedQuery(load);
 </script>
 <template>
   <DeletedRecordsLink scope="monitor" />
   <div v-if="scopeBatch" style="margin-bottom: 16px">
-    <el-tag closable @close="clearScope">取込分（No.{{ scopeBatch }}）</el-tag>
+    <el-tag closable @close="clearScope">取込分（No.{{ scopeBatch }}・追加／更新した記録）</el-tag>
   </div>
   <section class="panel monitor-search">
     <SearchCardHeading

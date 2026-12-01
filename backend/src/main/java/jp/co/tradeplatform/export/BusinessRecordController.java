@@ -41,13 +41,18 @@ public class BusinessRecordController {
       int maxLength,
       boolean date) {}
 
-  public record Change(Long version, Map<String, String> fields, Boolean calculateTotal) {
+  /** restoreReplaced: restore a record entered by hand although an import replaced it. */
+  public record Change(
+      Long version, Map<String, String> fields, Boolean calculateTotal, Boolean restoreReplaced) {
     public Change(Long version, Map<String, String> fields) {
-      this(version, fields, null);
+      this(version, fields, null, null);
     }
   }
 
   public record Selected(String kind, Long id, Long version) {}
+
+  /** confirmed: the review reasons of an imported row were checked (false: not yet). */
+  public record Review(Boolean confirmed) {}
 
   public record Purge(List<Selected> records, String confirmation) {}
 
@@ -299,6 +304,8 @@ public class BusinessRecordController {
     out.put("id", id);
     out.put("version", r.get("version"));
     out.put("deleted", r.get("deleted_at") != null);
+    out.put("supersededByBatch", r.get("superseded_by_batch"));
+    out.put("replacedByImport", replacedByImport(kind, id));
     out.put("fields", values(kind, id));
     out.put("schema", kind.equals("registration") ? List.of() : schema(kind));
     if (kind.equals("deadline")) {
@@ -328,6 +335,26 @@ public class BusinessRecordController {
                 String.class));
     }
     return out;
+  }
+
+  /** The import that replaced (and deleted) this record entered by hand, if any. */
+  private Long replacedByImport(String kind, long id) {
+    if (!kind.equals("registration") && !kind.equals("invoice-source")) return null;
+    Target t = target(kind);
+    var found =
+        db.queryForList(
+            "SELECT deleted_by_import FROM " + t.table() + " WHERE " + t.id() + "=:id",
+            Map.of("id", id),
+            Long.class);
+    return found.isEmpty() ? null : found.getFirst();
+  }
+
+  /** A row replaced by a later import is part of the archive only; edit the current rows instead. */
+  private static void refuseReplaced(Map<String, Object> row) {
+    if (row.get("superseded_by_batch") != null)
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT,
+          "この明細は取込管理番号 " + row.get("superseded_by_batch") + " の新しい資料に置き換えられています。現在の明細を編集してください");
   }
 
   private void checkVersion(Map<String, Object> row, Change input) {
@@ -386,6 +413,7 @@ public class BusinessRecordController {
     var locked = row(kind, id, true);
     checkVersion(locked, input);
     if (locked.get("deleted_at") != null) throw conflict();
+    refuseReplaced(locked);
     if (input.fields() == null || input.fields().isEmpty()) throw bad("変更する項目がありません");
     var before = values(kind, id);
     Map<String, String> patch = new LinkedHashMap<>();
@@ -468,6 +496,29 @@ public class BusinessRecordController {
     checkVersion(locked, input);
     boolean deleted = locked.get("deleted_at") != null;
     if (deleted == !restore) throw conflict();
+    refuseReplaced(locked);
+    if (restore
+        && (kind.equals("source") || kind.equals("invoice-source"))
+        && locked.get("batch_id") != null
+        && Boolean.TRUE.equals(
+            db.queryForObject(
+                "SELECT cancelled_at IS NOT NULL FROM "
+                    + (kind.equals("source") ? "t_packing_import_batch" : "t_invoice_import_batch")
+                    + " WHERE batch_id=:b",
+                Map.of("b", locked.get("batch_id")),
+                Boolean.class)))
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT, "取り消された取込み（取込管理番号 " + locked.get("batch_id") + "）の明細は復元できません。必要ならExcelを取り込み直してください");
+    // A record entered by hand that an import replaced: the imported rows hold the same goods, so
+    // restoring it counts them twice (amounts too). Only on explicit confirmation.
+    if (restore
+        && locked.get("deleted_by_import") != null
+        && !Boolean.TRUE.equals(input.restoreReplaced()))
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT,
+          "この手入力の記録は取込み（取込管理番号 "
+              + locked.get("deleted_by_import")
+              + "）で置き換えられています。復元すると取込んだ明細と重複して計上されます。復元の確認画面で重複を確認してから復元してください");
     var before = values(kind, id);
     int n =
         db.update(
@@ -477,6 +528,10 @@ public class BusinessRecordController {
                 + (restore ? "NULL" : "CURRENT_TIMESTAMP")
                 + ",deleted_by="
                 + (restore ? "NULL" : ":actor")
+                // A record entered by hand that an import replaced: restored on its own now.
+                + (restore && (kind.equals("registration") || kind.equals("invoice-source"))
+                    ? ",deleted_by_import=NULL"
+                    : "")
                 + ",version=version+1,updated_by=:actor,updated_at=CURRENT_TIMESTAMP WHERE "
                 + t.id()
                 + "=:id AND version=:version",
@@ -509,6 +564,67 @@ public class BusinessRecordController {
       @PathVariable String kind, @PathVariable long id, @RequestBody Change input, Principal actor)
       throws Exception {
     return deletion(kind, id, input, actor, true);
+  }
+
+  /**
+   * Marks the review reasons of an imported row as checked (or not). The row's values stay as they
+   * are; its version advances like any change, and the change history records who marked it.
+   */
+  @PostMapping("/{kind}/{id}/review")
+  @PreAuthorize("@recordPermission.canEdit(authentication, #kind, #id)")
+  @Transactional(rollbackFor = Exception.class)
+  public Map<String, Object> review(
+      @PathVariable String kind, @PathVariable long id, @RequestBody Review input, Principal actor)
+      throws Exception {
+    if (!kind.equals("source") && !kind.equals("invoice-source"))
+      throw bad("要確認の確認は取り込んだ明細で使用してください");
+    if (input == null || input.confirmed() == null) throw bad("確認内容を指定してください");
+    Target t = target(kind);
+    var locked = row(kind, id, true);
+    if (!Boolean.TRUE.equals(locked.get("needs_review"))) throw bad("この明細には要確認事項がありません");
+    boolean was = locked.get("review_confirmed_at") != null, now = input.confirmed();
+    if (was != now) {
+      db.update(
+          "UPDATE "
+              + t.table()
+              + " SET review_confirmed_at="
+              + (now ? "CURRENT_TIMESTAMP" : "NULL")
+              + ",review_confirmed_by="
+              + (now ? ":actor" : "NULL")
+              + ",version=version+1 WHERE "
+              + t.id()
+              + "=:id",
+          new MapSqlParameterSource("id", id).addValue("actor", actor.getName()));
+      var fields = values(kind, id);
+      Map<String, Object> before = new LinkedHashMap<>(fields), after = new LinkedHashMap<>(fields);
+      before.put("reviewConfirmed", was);
+      after.put("reviewConfirmed", now);
+      db.update(
+          "INSERT INTO t_business_record_audit(record_kind,record_id,"
+              + t.auditColumn()
+              + ",action,record_version,before_values,after_values,changed_by)"
+              + " VALUES(:kind,:id,:id,'REVIEW',:version,CAST(:before AS jsonb),CAST(:after AS"
+              + " jsonb),:actor)",
+          new MapSqlParameterSource("kind", kind)
+              .addValue("id", id)
+              .addValue("version", ((Number) locked.get("version")).longValue() + 1)
+              .addValue("before", json.writeValueAsString(before))
+              .addValue("after", json.writeValueAsString(after))
+              .addValue("actor", actor.getName()));
+    }
+    var state =
+        db.queryForMap(
+            "SELECT review_confirmed_at,review_confirmed_by FROM "
+                + t.table()
+                + " WHERE "
+                + t.id()
+                + "=:id",
+            Map.of("id", id));
+    Map<String, Object> out = new LinkedHashMap<>();
+    out.put("confirmed", now);
+    out.put("reviewConfirmedAt", state.get("review_confirmed_at"));
+    out.put("reviewConfirmedBy", state.get("review_confirmed_by"));
+    return out;
   }
 
   @GetMapping("/{kind}/{id}/history")
@@ -662,14 +778,19 @@ public class BusinessRecordController {
             .contains(type)) throw bad("検索条件を確認してください");
     String records =
         "(SELECT 'source' AS kind,source_id AS"
-            + " id,contract_no,equipment_name,version,deleted_at,deleted_by FROM"
-            + " v_packing_source_row UNION ALL SELECT"
-            + " 'invoice-source',source_id,contract_no,goods,version,deleted_at,deleted_by FROM"
-            + " v_invoice_source_row UNION ALL SELECT"
-            + " 'registration',registration_id,contract_no,equipment_name,version,deleted_at,deleted_by"
-            + " FROM t_export_registration UNION ALL SELECT"
-            + " 'deadline',p.permit_id,p.contract_no,p.product_name,p.version,p.deleted_at,p.deleted_by"
-            + " FROM v_deadline_permit p) r WHERE deleted_at IS NOT NULL AND (contract_no ILIKE :q"
+            + " id,contract_no,equipment_name,version,deleted_at,deleted_by,NULL::bigint AS"
+            + " replaced_by_import FROM v_packing_source_row WHERE superseded_at IS NULL AND batch_id"
+            + " NOT IN (SELECT batch_id FROM t_packing_import_batch WHERE cancelled_at IS NOT NULL)"
+            + " UNION ALL SELECT"
+            + " 'invoice-source',v.source_id,v.contract_no,v.goods,v.version,v.deleted_at,v.deleted_by,"
+            + "t.deleted_by_import FROM v_invoice_source_row v JOIN t_invoice_source_row t ON"
+            + " t.source_id=v.source_id WHERE v.superseded_at IS NULL AND (v.batch_id IS NULL OR"
+            + " v.batch_id NOT IN (SELECT batch_id FROM t_invoice_import_batch WHERE cancelled_at IS"
+            + " NOT NULL)) UNION ALL SELECT"
+            + " 'registration',registration_id,contract_no,equipment_name,version,deleted_at,deleted_by,"
+            + "deleted_by_import FROM t_export_registration UNION ALL SELECT"
+            + " 'deadline',p.permit_id,p.contract_no,p.product_name,p.version,p.deleted_at,p.deleted_by,"
+            + "NULL FROM v_deadline_permit p) r WHERE deleted_at IS NOT NULL AND (contract_no ILIKE :q"
             + " OR equipment_name ILIKE :q)";
     if (type.equals("exports"))
       records += " AND kind IN ('source','invoice-source','registration')";

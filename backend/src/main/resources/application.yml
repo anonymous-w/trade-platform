@@ -27,5 +27,6 @@ management:
         include: health
 app:
   backup-check: ${BACKUP_CHECK_ENABLED:false}
+  backup-offsite-check: ${BACKUP_OFFSITE_CHECK:false}
   admin-user: ${ADMIN_USER:admin}
   admin-password: ${ADMIN_PASSWORD:}

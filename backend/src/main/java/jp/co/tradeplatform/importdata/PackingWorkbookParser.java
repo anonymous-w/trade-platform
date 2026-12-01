@@ -136,6 +136,7 @@ public final class PackingWorkbookParser {
         if (moved) warnings.add("設備名がD:E結合の形式：表頭と結合範囲に合わせ型番と分解部名称を読込み。元資料を確認してください");
         if (contract.isEmpty()) errors.add("契約番号が空欄で、明示された結合範囲からも確認できません");
         else contracts.add(contract);
+        WorkbookSourceSupport.contractNotice(contract).ifPresent(warnings::add);
         if (equipment.isEmpty()) warnings.add("設備名称が未記入・未確定です（空欄を前行から推測していません）");
         if (model.isEmpty()) warnings.add("型番が未記入・未確定です");
         if (part.isEmpty()) warnings.add("分解部名称が未記入です");

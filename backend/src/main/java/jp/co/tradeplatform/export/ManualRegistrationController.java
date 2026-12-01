@@ -117,13 +117,21 @@ public class ManualRegistrationController {
 
   private long invoice(Map<String, String> v, String actor) throws Exception {
     var p = new MapSqlParameterSource(v);
-    if (Boolean.TRUE.equals(
-        db.queryForObject(
-            "SELECT EXISTS(SELECT 1 FROM v_invoice_source_row WHERE contract_no=:contractNo AND"
-                + " goods=:goods AND COALESCE(model_no,'')=COALESCE(:modelNo,'') AND"
-                + " COALESCE(manufacturing_date,'')=COALESCE(:manufacturingDate,''))",
-            p,
-            Boolean.class))) throw duplicate();
+    // The same line: a current one, or a deleted line entered by hand (restorable). Deleted imported
+    // lines (also those of a cancelled import) do not count, like packing registrations.
+    var same =
+        db.queryForMap(
+            "SELECT COALESCE(bool_or(deleted_at IS NULL),false) AS live,count(*) AS n FROM"
+                + " v_invoice_source_row WHERE superseded_at IS NULL AND (deleted_at IS NULL OR"
+                + " batch_id IS NULL) AND contract_no=:contractNo AND goods=:goods AND"
+                + " COALESCE(model_no,'')=COALESCE(:modelNo,'') AND"
+                + " COALESCE(manufacturing_date,'')=COALESCE(:manufacturingDate,'')",
+            p);
+    if (Boolean.TRUE.equals(same.get("live"))) throw duplicate();
+    if (((Number) same.get("n")).longValue() > 0)
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT,
+          "同じ契約・商品・型番・製造年月の手入力の明細が削除済みです。削除済みデータから復元してください（不要なら完全削除してから登録できます）");
     var data = new LinkedHashMap<String, Object>(v);
     data.put("registrationMethod", "MANUAL");
     data.put("warnings", List.of());

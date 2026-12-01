@@ -29,11 +29,12 @@ public class RelatedRecordsController {
               "invoice",
               "インボイス",
               "SELECT count(*) FROM v_invoice_source_row r WHERE r.deleted_at IS NULL AND"
-                  + " btrim(r.contract_no)=:contract AND NOT (:kind='invoice-source' AND"
+                  + " r.superseded_at IS NULL AND btrim(r.contract_no)=:contract AND NOT (:kind='invoice-source' AND"
                   + " r.source_id=:id)",
               "SELECT 'invoice-source' AS kind,r.source_id AS id,r.goods AS title,r.model_no AS"
                   + " model,r.maker AS detail FROM v_invoice_source_row r WHERE r.deleted_at IS"
-                  + " NULL AND btrim(r.contract_no)=:contract AND NOT (:kind='invoice-source' AND"
+                  + " NULL AND r.superseded_at IS NULL AND btrim(r.contract_no)=:contract AND NOT"
+                  + " (:kind='invoice-source' AND"
                   + " r.source_id=:id) ORDER BY r.batch_id NULLS LAST,r.source_row,r.source_id"
                   + " LIMIT "
                   + SHOWN),
@@ -41,14 +42,14 @@ public class RelatedRecordsController {
               "packing",
               "パッキングリスト",
               "SELECT (SELECT count(*) FROM v_packing_source_row r WHERE r.deleted_at IS NULL AND"
-                  + " btrim(r.contract_no)=:contract AND NOT (:kind='source' AND"
+                  + " r.superseded_at IS NULL AND btrim(r.contract_no)=:contract AND NOT (:kind='source' AND"
                   + " r.source_id=:id))+(SELECT count(*) FROM t_export_registration m WHERE"
                   + " m.deleted_at IS NULL AND btrim(m.contract_no)=:contract AND NOT"
                   + " (:kind='registration' AND m.registration_id=:id))",
               "SELECT * FROM (SELECT 'source' AS kind,r.source_id AS id,r.equipment_name AS"
                   + " title,r.model_no AS model,r.part_name AS detail,0 AS origin,r.source_row AS"
                   + " seq FROM v_packing_source_row r WHERE r.deleted_at IS NULL AND"
-                  + " btrim(r.contract_no)=:contract AND NOT (:kind='source' AND r.source_id=:id)"
+                  + " r.superseded_at IS NULL AND btrim(r.contract_no)=:contract AND NOT (:kind='source' AND r.source_id=:id)"
                   + " UNION ALL SELECT"
                   + " 'registration',m.registration_id,m.equipment_name,m.model_no,m.part_name,1,m.registration_id::int"
                   + " FROM t_export_registration m WHERE m.deleted_at IS NULL AND"

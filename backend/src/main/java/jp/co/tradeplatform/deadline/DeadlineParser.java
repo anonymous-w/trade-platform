@@ -251,6 +251,8 @@ public class DeadlineParser {
         String export = inheritedValue(sheet, start, cols.get("輸出許可番号")),
             service = inheritedValue(sheet, start, cols.get("役務許可番号"));
         if (!present(contract)) errors.add("契約番号が空欄で、結合セルからも確認できません");
+        jp.co.tradeplatform.importdata.WorkbookSourceSupport.contractNotice(contract)
+            .ifPresent(warnings::add);
         if (!present(product) && !present(model)) errors.add("商品名と型番が両方空欄です");
         if (!present(export) && !present(service)) warnings.add("許可番号が空欄です。別案件との照合に注意してください");
         for (String key : List.of("契約番号", "商品名", "型番", "輸出許可番号", "役務許可番号"))
@@ -305,6 +307,10 @@ public class DeadlineParser {
           }
           planned = planDates.size() == 1 ? planDates.iterator().next() : null;
           completed = completeDates.size() == 1 ? completeDates.iterator().next() : null;
+          // Same rule as on screen: a completion date must have happened. A future one is kept as
+          // written, but reminders continue until that day (DeadlineStatus).
+          if (completed != null && completed.isAfter(DeadlineStatus.today()))
+            warnings.add(y + "年目：完了日 " + completed + " が未来の日付です。予定日の誤記でないか確認してください（その日まではリマインドを続けます）");
           if (planned != null
               && due != null
               && Math.abs(ChronoUnit.DAYS.between(planned, due)) > 180)

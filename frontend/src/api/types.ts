@@ -110,18 +110,57 @@ export interface ImportPreview {
   canImport?: boolean;
   /** Earlier imports of the same file or content (workbooks: batch_id, deadlines: import_id). */
   duplicates?: { batch_id?: number; import_id?: number; file_name: string }[];
-  /** Workbooks: contract numbers that already exist with other content. */
-  overlapContracts?: string[];
+}
+/** How one contract of a packing / invoice workbook compares with the saved rows. */
+export type ContractStatus = 'NEW' | 'SAME' | 'CHANGED' | 'EDITED' | 'MANUAL';
+export type ContractAction = 'ADD' | 'REPLACE' | 'SKIP';
+export interface ContractPlan {
+  contractNo: string;
+  status: ContractStatus;
+  fileRows: number;
+  savedRows: number;
+  savedBatches: number[];
+  editedRows: number;
+  deletedRows: number;
+  /** Records entered by hand for the contract: never compared; replaced only for MANUAL. */
+  manualRows: number;
+  /** Rows of the contract deleted permanently (no default choice then). */
+  purgedRows?: number;
+  /**
+   * Contract numbers written slightly differently (no default choice then): records entered by hand,
+   * imported rows, or another contract of the same file.
+   */
+  nearContracts?: { contractNo: string; records: number; kind: 'MANUAL' | 'IMPORTED' | 'FILE' }[];
+  unchangedRows: number;
+  addedCount: number;
+  removedCount: number;
+  canReplace: boolean;
+  /** Some file rows are not saved yet (adding saves only those). */
+  canAdd: boolean;
+  /** The choice made when none is given; null = a person must choose. */
+  defaultAction: ContractAction | null;
+  /** CHANGED / EDITED / MANUAL only, at most 50 each. */
+  addedRows?: SourceRow[];
+  removedRows?: SourceRow[];
+  manualRecords?: DataRow[];
 }
 export interface ImportSaved {
   batchId: number;
   rowCount: number;
   contractCount: number;
   reviewRows: number;
+  added?: number;
+  replaced?: number;
+  skipped?: number;
+  /** Records entered by hand that a replacement deleted (restorable). */
+  manualReplaced?: number;
 }
 /** A spreadsheet row of a packing / invoice workbook (preview and saved source rows). */
 export interface SourceRow {
   sourceRow: number;
+  /** Saved rows (import history): the review reasons were marked as checked by this person. */
+  reviewConfirmedAt?: string | null;
+  reviewConfirmedBy?: string | null;
   warnings?: string[];
   errors?: string[];
   rawCells?: Record<string, Record<string, unknown>>;
@@ -129,12 +168,19 @@ export interface SourceRow {
 }
 export interface WorkbookPreview extends ImportPreview {
   rows: SourceRow[];
+  /** One entry per contract of the file, in file order. */
+  contracts?: ContractPlan[];
+  stateToken?: string;
 }
 export interface WorkbookBatch extends DataRow {
   batch_id: number;
   file_name: string;
   row_count?: number;
   contract_count?: number;
+  /** Rows of this import replaced by a later import. */
+  superseded_rows?: number;
+  /** Set when an administrator cancelled the import (its rows are deleted). */
+  cancelled_at?: string | null;
 }
 /** DeadlineParser.Entry as JSON. */
 export interface DeadlineEntry {
@@ -153,17 +199,42 @@ export interface DeadlineEntry {
   cellEvidence?: Record<string, { value?: unknown; numberFormat?: unknown }>;
   [key: string]: unknown;
 }
+/** A saved record of the same contract number whose identifying fields differ from the Excel row. */
+export interface SimilarPermit {
+  permitId: number;
+  version: number;
+  contractNo: string;
+  productName: string | null;
+  modelNo: string | null;
+  exportPermitNo: string | null;
+  servicePermitNo: string | null;
+  edited: boolean;
+  manual: boolean;
+}
 export interface DeadlinePreviewRow {
   data: DeadlineEntry;
   existingId: number | null;
   version: number;
   invalid: boolean;
   conflict: boolean;
-  action: 'ADD' | 'SKIP';
+  /** EXISTING: saved and unchanged; CHANGED: saved, the file changes its source values. */
+  status?: 'NEW' | 'EXISTING' | 'CHANGED' | 'SIMILAR' | 'ERROR';
+  similar?: SimilarPermit[];
+  /** The saved record with the same identifying fields is deleted / was registered on screen. */
+  existingDeleted?: boolean;
+  existingManual?: boolean;
+  /** CHANGED: what the file changes. */
+  changes?: { field: string; before: string; after: string }[];
+  /** ADD / UPDATE / SKIP, or UPDATE:<permitId> for a similar record; null = still to decide. */
+  action: string | null;
 }
 export interface DeadlinePreview extends ImportPreview {
   previewToken: string;
   alreadyImported: boolean;
+  /** Rows of a saved contract whose identifying fields differ: a decision is required. */
+  similarCount?: number;
+  /** Saved records whose source values the file changes. */
+  changedCount?: number;
   rows: DeadlinePreviewRow[];
 }
 /** A repeated submission returns only the counts of the earlier import (duplicate: true). */
@@ -213,6 +284,8 @@ export interface DeletedRow extends DataRow {
   version: number;
   contract_no?: Text;
   deleted_at?: Text;
+  /** The import that replaced this record entered by hand. */
+  replaced_by_import?: number | null;
 }
 export interface PurgeRow extends DataRow {
   kind: string;
@@ -239,6 +312,8 @@ export interface RecordField {
 export interface RecordMeta {
   version: number;
   deleted: boolean;
+  /** The import that replaced this record entered by hand (restoring it counts the goods twice). */
+  replacedByImport?: number | null;
   fields: Record<string, string | null>;
   schema: RecordField[];
   sourceRow?: number | null;

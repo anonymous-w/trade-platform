@@ -24,6 +24,7 @@ const canEdit = computed(
   () =>
     !!data.value &&
     ['source', 'invoice-source', 'registration'].includes(data.value.kind) &&
+    !data.value.record.superseded_by_batch &&
     (user.value?.roles.includes('ROLE_ADMIN') || data.value.canEdit === true)
 );
 async function load() {
@@ -52,6 +53,13 @@ onMounted(load);
         v-if="data.record.deleted_at"
         title="削除済みのデータです。復元すると一覧に再表示されます。"
         type="warning"
+        :closable="false"
+        style="margin-bottom: 18px"
+      />
+      <el-alert
+        v-if="data.record.superseded_by_batch"
+        :title="`この明細は取込管理番号 ${data.record.superseded_by_batch} の新しい資料に置き換えられました。取込み履歴として保存されていますが、検索・集計には表示されません。`"
+        type="info"
         :closable="false"
         style="margin-bottom: 18px"
       />

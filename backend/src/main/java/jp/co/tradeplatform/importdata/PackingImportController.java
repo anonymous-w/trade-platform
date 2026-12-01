@@ -26,16 +26,44 @@ public class PackingImportController {
   private final NotificationService notifications;
   private final PackingWorkbookParser parser = new PackingWorkbookParser();
   private final ImportPreviewTokens tokens;
+  private final ContractRevisions revisions;
+  private final ImportCancellation cancellation;
 
   public PackingImportController(
       NamedParameterJdbcTemplate db,
       ObjectMapper json,
       NotificationService notifications,
-      ImportPreviewTokens tokens) {
+      ImportPreviewTokens tokens,
+      ContractRevisions revisions,
+      ImportCancellation cancellation) {
     this.db = db;
     this.json = json;
     this.notifications = notifications;
     this.tokens = tokens;
+    this.revisions = revisions;
+    this.cancellation = cancellation;
+  }
+
+  public record Cancel(String confirmation) {}
+
+  /** Cancels an import made by mistake: its rows become deleted (restorable), see ImportCancellation. */
+  @PostMapping("/batches/{id}/cancel")
+  @PreAuthorize("hasRole('ADMIN')")
+  @Transactional(rollbackFor = Exception.class)
+  public Map<String, Object> cancel(
+      @PathVariable long id, @RequestBody Cancel input, Principal actor) {
+    return cancellation.cancel(
+        ContractRevisions.PACKING, id, input == null ? null : input.confirmation(), actor.getName());
+  }
+
+  private List<ContractRevisions.Plan<PackingWorkbookParser.SourceRow>> plans(
+      Upload upload, boolean lock) {
+    return revisions.plans(
+        ContractRevisions.PACKING,
+        upload.parsed().rows(),
+        PackingWorkbookParser.SourceRow::contractNo,
+        upload.parsed().headers().values(),
+        lock);
   }
 
   private record Upload(
@@ -73,8 +101,8 @@ public class PackingImportController {
 
   private List<Map<String, Object>> duplicates(Upload upload) {
     return db.queryForList(
-        "SELECT batch_id,file_name,created_at FROM t_packing_import_batch WHERE file_sha256=:f OR"
-            + " content_sha256=:c",
+        "SELECT batch_id,file_name,created_at FROM t_packing_import_batch WHERE cancelled_at IS NULL AND"
+            + " (file_sha256=:f OR content_sha256=:c)",
         Map.of("f", upload.fileHash(), "c", upload.contentHash()));
   }
 
@@ -125,26 +153,13 @@ public class PackingImportController {
         tokens.issue(
             "packing", principal.getName(), upload.fileHash() + ":" + upload.contentHash()));
     result.put("duplicates", duplicates(upload));
-    var contracts =
-        parsed.rows().stream()
-            .map(PackingWorkbookParser.SourceRow::contractNo)
-            .filter(s -> !s.isBlank())
-            .distinct()
-            .toList();
-    result.put(
-        "overlapContracts",
-        contracts.isEmpty()
-            ? List.of()
-            : db.queryForList(
-                "SELECT DISTINCT contract_no FROM t_packing_source_row WHERE contract_no IN"
-                    + " (:contracts) ORDER BY contract_no",
-                Map.of("contracts", contracts),
-                String.class));
-    notifications.record(
-        principal.getName(),
-        "packing-upload:" + upload.fileHash(),
-        NotificationService.Type.FILE_UPLOAD,
-        NotificationService.fileName(upload.name()) + " をアップロードし、プレビューしました（まだ保存されていません）。");
+    var plans = plans(upload, false);
+    boolean admin = request.isUserInRole("ADMIN");
+    List<Map<String, Object>> contracts = new ArrayList<>();
+    for (var plan : plans) contracts.add(revisions.describe(plan, principal.getName(), admin));
+    result.put("contracts", contracts);
+    result.put("stateToken", revisions.token(plans));
+    // A preview saves nothing, so it no longer adds a notification (only the saved import does).
     return result;
   }
 
@@ -156,6 +171,8 @@ public class PackingImportController {
       @RequestParam String previewHash,
       @RequestParam(defaultValue = "") String validationToken,
       @RequestParam(defaultValue = "false") boolean acknowledgeReview,
+      @RequestParam(defaultValue = "") String stateToken,
+      @RequestParam(defaultValue = "") String decisions,
       Principal principal,
       HttpServletRequest request)
       throws IOException {
@@ -174,29 +191,62 @@ public class PackingImportController {
     if (parsed.errorRows() > 0)
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "契約番号等にエラーがあります。Excelを修正して再度プレビューしてください");
-    if (!duplicates(upload).isEmpty())
+    // The same file may be imported again (e.g. a contract skipped the first time): the comparison
+    // per contract skips everything already saved.
+    revisions.lock(ContractRevisions.PACKING);
+    var plans = plans(upload, true);
+    if (!revisions.token(plans).equals(stateToken))
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "登録済みデータが変わりました。再度プレビューしてください");
+    var actions =
+        revisions.decide(plans, decisions, principal.getName(), request.isUserInRole("ADMIN"));
+    List<PackingWorkbookParser.SourceRow> kept = new ArrayList<>();
+    int added = 0, replaced = 0, skipped = 0;
+    for (var plan : plans)
+      switch (actions.get(plan.contractNo())) {
+        case ADD -> {
+          added++;
+          // Only the rows not saved yet: a cumulative workbook lists the earlier rows again.
+          kept.addAll(ContractRevisions.rowsToSave(plan, ContractRevisions.Action.ADD));
+        }
+        case REPLACE -> {
+          replaced++;
+          kept.addAll(plan.fileRows());
+        }
+        case SKIP -> skipped++;
+      }
+    if (kept.isEmpty())
       throw new ResponseStatusException(
-          HttpStatus.CONFLICT, "同じ内容のExcelは既に保存されています。既存の取込み履歴を確認してください");
+          HttpStatus.BAD_REQUEST, "保存する契約がありません（全て登録済みと同じ内容か、スキップが選択されています）");
+    long reviews = kept.stream().filter(r -> !r.warnings().isEmpty()).count();
     try {
       long id =
           db.queryForObject(
               """
-              INSERT INTO t_packing_import_batch(file_name,file_sha256,content_sha256,sheet_name,parser_version,row_count,contract_count,review_rows,created_by,file_content,header_data)
-              VALUES(:name,:file,:content,:sheet,'packing-summary-v2',:count,:contracts,:reviews,:user,:bytes,CAST(:headers AS jsonb)) RETURNING batch_id
+              INSERT INTO t_packing_import_batch(file_name,file_sha256,content_sha256,sheet_name,parser_version,row_count,contract_count,review_rows,created_by,file_content,header_data,contract_actions,file_row_count)
+              VALUES(:name,:file,:content,:sheet,'packing-summary-v2',:count,:contracts,:reviews,:user,:bytes,CAST(:headers AS jsonb),CAST(:actions AS jsonb),:fileRows) RETURNING batch_id
               """,
               new MapSqlParameterSource("name", upload.name())
                   .addValue("file", upload.fileHash())
                   .addValue("content", upload.contentHash())
                   .addValue("sheet", parsed.sheetName())
-                  .addValue("count", parsed.rows().size())
-                  .addValue("contracts", parsed.contractCount())
-                  .addValue("reviews", parsed.reviewRows())
+                  .addValue("count", kept.size())
+                  .addValue("contracts", added + replaced)
+                  .addValue("reviews", reviews)
                   .addValue("user", principal.getName())
                   .addValue("bytes", upload.bytes())
-                  .addValue("headers", json.writeValueAsString(parsed.headers())),
+                  .addValue("headers", json.writeValueAsString(parsed.headers()))
+                  .addValue("actions", revisions.actions(plans, actions))
+                  .addValue("fileRows", parsed.rows().size()),
               Long.class);
+      int manualReplaced = 0;
+      for (var plan : plans)
+        if (actions.get(plan.contractNo()) == ContractRevisions.Action.REPLACE) {
+          revisions.supersede(ContractRevisions.PACKING, plan, id);
+          manualReplaced +=
+              revisions.replaceManual(ContractRevisions.PACKING, plan, id, principal.getName());
+        }
       List<MapSqlParameterSource> rows = new ArrayList<>();
-      for (var row : parsed.rows())
+      for (var row : kept)
         rows.add(
             new MapSqlParameterSource("batch", id)
                 .addValue("row", row.sourceRow())
@@ -216,29 +266,55 @@ public class PackingImportController {
           principal.getName(),
           "packing-import:" + id,
           NotificationService.Type.DATA_IMPORT,
-          NotificationService.fileName(upload.name()) + " の取込みが完了しました（" + rows.size() + " 行）。");
+          NotificationService.fileName(upload.name())
+              + " の取込みが完了しました（"
+              + rows.size()
+              + " 行。契約：追加 "
+              + added
+              + "・置換 "
+              + replaced
+              + "・スキップ "
+              + skipped
+              + "）"
+              + (manualReplaced > 0 ? "。手入力の記録 " + manualReplaced + " 件を削除しました（復元可能）" : "")
+              + "。");
       return Map.of(
+          "manualReplaced",
+          manualReplaced,
           "batchId",
           id,
           "rowCount",
           rows.size(),
           "contractCount",
-          parsed.contractCount(),
+          added + replaced,
           "reviewRows",
-          parsed.reviewRows());
+          reviews,
+          "added",
+          added,
+          "replaced",
+          replaced,
+          "skipped",
+          skipped);
     } catch (DataIntegrityViolationException e) {
       throw new ResponseStatusException(
           HttpStatus.CONFLICT, "同じファイルの重複またはデータの競合があります。今回の保存は全て取り消しました");
     }
   }
 
+  /** The import history, newest first: 50 at a time, older ones with before=<oldest shown>. */
   @GetMapping("/batches")
-  public List<Map<String, Object>> batches() {
+  public List<Map<String, Object>> batches(
+      @RequestParam(required = false) Long before, @RequestParam(defaultValue = "50") int size) {
+    if (size < 1 || size > 500 || (before != null && before < 1))
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "履歴の指定を確認してください");
     return db.queryForList(
         "SELECT"
-            + " batch_id,file_name,sheet_name,row_count,contract_count,review_rows,created_by,created_at"
-            + " FROM t_packing_import_batch ORDER BY batch_id DESC LIMIT 50",
-        Map.of());
+            + " batch_id,file_name,sheet_name,row_count,contract_count,review_rows,created_by,created_at,file_row_count,cancelled_at,cancelled_by,(SELECT"
+            + " count(*) FROM t_packing_source_row r WHERE r.batch_id=b.batch_id AND"
+            + " r.superseded_at IS NOT NULL) AS superseded_rows FROM t_packing_import_batch b"
+            + (before == null ? "" : " WHERE b.batch_id<:before")
+            + " ORDER BY batch_id DESC LIMIT :size",
+        new MapSqlParameterSource("before", before).addValue("size", size));
   }
 
   @GetMapping("/batches/{id}/file")
@@ -290,7 +366,8 @@ public class PackingImportController {
                 SearchText.contains(keyword.strip())));
     String where =
         " WHERE batch_id=:id"
-            + (reviewOnly ? " AND needs_review" : "")
+            // "要確認のみ": the flagged rows nobody has marked as checked yet.
+            + (reviewOnly ? " AND needs_review AND review_confirmed_at IS NULL" : "")
             + (keyword.isBlank()
                 ? ""
                 : " AND (contract_no ILIKE :q OR equipment_name ILIKE :q OR model_no ILIKE :q OR"
@@ -299,13 +376,20 @@ public class PackingImportController {
         db.queryForObject("SELECT count(*) FROM t_packing_source_row" + where, params, Long.class);
     var rows =
         db.query(
-            "SELECT data::text FROM t_packing_source_row"
+            "SELECT source_id,superseded_by_batch,data::text,review_confirmed_at,review_confirmed_by"
+                + " FROM t_packing_source_row"
                 + where
                 + " ORDER BY source_row LIMIT :limit OFFSET :offset",
             params,
             (rs, n) -> {
               try {
-                return PackingSourceView.read(json, rs.getString(1));
+                var row = PackingSourceView.read(json, rs.getString("data"));
+                row.put("sourceId", rs.getString("source_id"));
+                // Replaced by a later import: kept here as part of this file, hidden elsewhere.
+                row.put("supersededByBatch", rs.getObject("superseded_by_batch"));
+                row.put("reviewConfirmedAt", rs.getObject("review_confirmed_at"));
+                row.put("reviewConfirmedBy", rs.getString("review_confirmed_by"));
+                return row;
               } catch (JacksonException e) {
                 throw new IllegalStateException(e);
               }

@@ -20,11 +20,14 @@ public class RecordPermission {
           case "registration" ->
               "SELECT created_by AS owner,deleted_at FROM t_export_registration WHERE"
                   + " registration_id=?";
+          // A row replaced by a later import is no longer editable, like a deleted one.
           case "source" ->
-              "SELECT b.created_by AS owner,r.deleted_at FROM t_packing_source_row r JOIN"
-                  + " t_packing_import_batch b ON b.batch_id=r.batch_id WHERE r.source_id=?";
+              "SELECT b.created_by AS owner,COALESCE(r.deleted_at,r.superseded_at) AS deleted_at"
+                  + " FROM t_packing_source_row r JOIN t_packing_import_batch b ON"
+                  + " b.batch_id=r.batch_id WHERE r.source_id=?";
           case "invoice-source" ->
-              "SELECT COALESCE(r.registration_by,b.created_by) AS owner,r.deleted_at FROM"
+              "SELECT COALESCE(r.registration_by,b.created_by) AS"
+                  + " owner,COALESCE(r.deleted_at,r.superseded_at) AS deleted_at FROM"
                   + " t_invoice_source_row r LEFT JOIN t_invoice_import_batch b ON"
                   + " b.batch_id=r.batch_id WHERE r.source_id=?";
           case "deadline" ->

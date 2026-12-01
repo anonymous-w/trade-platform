@@ -1,12 +1,41 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { ElMessage } from 'element-plus';
+import { api, canImportData, errorMessage } from '../api/http';
 import { displayValue } from '../api/display';
+import { formatDateTime } from '../dateTime';
 import { useDetailColumns } from '../composables/detailColumns';
 import ImportReviewDialog from './ImportReviewDialog.vue';
 import type { SourceRow } from '../api/types';
 const props = defineProps<{ kind: 'packing' | 'invoice'; rows: SourceRow[]; loading?: boolean }>();
 const columns = useDetailColumns(),
-  selected = ref<SourceRow | null>(null);
+  selected = ref<SourceRow | null>(null),
+  marking = ref(false);
+// Saved rows with review reasons can be marked as checked (the server checks who may).
+const canMark = computed(() => !!selected.value?.sourceId && !!selected.value.warnings?.length && canImportData());
+async function mark(confirmed: boolean) {
+  const row = selected.value;
+  if (!row || marking.value) return;
+  marking.value = true;
+  try {
+    const r = await api<{ reviewConfirmedAt: string | null; reviewConfirmedBy: string | null }>(
+      `/business-records/${props.kind === 'packing' ? 'source' : 'invoice-source'}/${row.sourceId}/review`,
+      { method: 'POST', body: JSON.stringify({ confirmed }) }
+    );
+    row.reviewConfirmedAt = r.reviewConfirmedAt;
+    row.reviewConfirmedBy = r.reviewConfirmedBy;
+    ElMessage.success(confirmed ? '確認済みにしました' : '確認済みを取り消しました');
+  } catch (e) {
+    ElMessage.error(errorMessage(e));
+  } finally {
+    marking.value = false;
+  }
+}
+function reviewLabel(row: SourceRow) {
+  if (row.errors?.length) return 'エラー';
+  if (!row.warnings?.length) return '詳細';
+  return row.reviewConfirmedAt ? '確認済み' : '要確認';
+}
 const packing = [
   ['sequenceNo', '明細番号', 84],
   ['contractNo', '契約番号', 140],
@@ -64,9 +93,18 @@ const cells = computed(() =>
       ><template #default="s"
         ><el-button
           size="small"
-          :type="s.row.errors?.length ? 'danger' : s.row.warnings?.length ? 'warning' : undefined"
+          :type="
+            s.row.errors?.length
+              ? 'danger'
+              : s.row.warnings?.length
+                ? s.row.reviewConfirmedAt
+                  ? 'success'
+                  : 'warning'
+                : undefined
+          "
+          :plain="!!s.row.reviewConfirmedAt"
           @click="selected = s.row"
-          >{{ s.row.errors?.length ? 'エラー' : s.row.warnings?.length ? '要確認' : '詳細' }}</el-button
+          >{{ reviewLabel(s.row) }}</el-button
         ></template
       ></el-table-column
     ><el-table-column
@@ -85,6 +123,16 @@ const cells = computed(() =>
       <ul v-if="selected.warnings?.length" class="review-reasons">
         <li v-for="(w, i) in selected.warnings" :key="i">{{ w }}</li>
       </ul>
+      <div v-if="selected.sourceId && selected.warnings?.length" class="review-mark">
+        <span v-if="selected.reviewConfirmedAt" class="review-mark-done"
+          >確認済み（{{ selected.reviewConfirmedBy }}・{{ formatDateTime(String(selected.reviewConfirmedAt)) }}）</span
+        ><span v-else class="review-mark-open">未確認</span
+        ><template v-if="canMark"
+          ><el-button v-if="!selected.reviewConfirmedAt" type="primary" :loading="marking" @click="mark(true)"
+            >確認済みにする</el-button
+          ><el-button v-else :loading="marking" @click="mark(false)">確認済みを取り消す</el-button></template
+        >
+      </div>
       <el-descriptions :column="columns" border
         ><el-descriptions-item v-for="[key, label] in fields" :key="key" :label="label"
           ><span class="source-text">{{ displayValue(selected[key]) }}</span></el-descriptions-item
@@ -122,6 +170,20 @@ const cells = computed(() =>
   line-height: 1.8;
   color: #775a26;
   font-size: var(--text-sm);
+}
+.review-mark {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+  font-size: var(--text-sm);
+}
+.review-mark-done {
+  color: var(--el-color-success);
+}
+.review-mark-open {
+  color: #775a26;
 }
 .source-text {
   white-space: pre-wrap;

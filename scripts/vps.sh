@@ -11,6 +11,7 @@
 #   vps.sh update <archive> <tag>   backup, load, switch to the new release; keeps the previous one
 #   vps.sh rollback                 switch back to the previous release images
 #   vps.sh restore <backup-dir>     replace ALL current data with a backup (asks for confirmation)
+#   vps.sh offsite <YYYYMMDD-HHMMSS> record that the office PC holds a verified copy (vps-remote.ps1 -Action pull)
 set -euo pipefail
 shopt -s inherit_errexit
 umask 077
@@ -30,7 +31,7 @@ set_conf() {
   if grep -q "^$1=" "$ENV_FILE"; then sed -i "s|^$1=.*|$1=$2|" "$ENV_FILE"; else printf '%s=%s\n' "$1" "$2" >> "$ENV_FILE"; fi
 }
 need_env() { [ -f "$ENV_FILE" ] || die "$ENV_FILE is missing. Run: $0 init <domain>"; }
-need_release() { [ -n "$(conf IMAGE_TAG)" ] || die "No release loaded yet. Run vps-release.ps1 on the office PC."; }
+need_release() { [ -n "$(conf IMAGE_TAG)" ] || die "No release loaded yet. Run scripts\vps-remote.ps1 -Action release on the office PC."; }
 valid_tag() { [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$ ]] || die "Invalid release tag: $1"; }
 lock() {
   exec 9> "$DIR/.lock"
@@ -248,5 +249,14 @@ case "$cmd" in
     echo "Restored: $counts"
     up_all
     ;;
-  *) sed -n '5,15p' "$0"; exit 1 ;;
+  offsite)
+    # The application warns administrators when no copy reached the office PC for 3 days (BACKUP_OFFSITE_CHECK).
+    need_env
+    [ $# -eq 1 ] && [[ "$1" =~ ^[0-9]{8}-[0-9]{6}$ ]] || die "Usage: $0 offsite <YYYYMMDD-HHMMSS>"
+    [ -f "$BACKUP_DIR/$1/manifest.txt" ] || die "No backup $1 on this server."
+    id="$(db_id)"; [ -n "$id" ] || die "The database is not running."
+    sql "$id" "INSERT INTO t_backup_offsite(folder) VALUES('$1');" > /dev/null
+    echo "Recorded the office copy of $1."
+    ;;
+  *) sed -n '5,16p' "$0"; exit 1 ;;
 esac
